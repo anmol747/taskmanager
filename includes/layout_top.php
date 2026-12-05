@@ -3,6 +3,18 @@
 require_once __DIR__ . '/auth.php';
 require_login();
 $u = current_user();
+
+// Opening "My Tasks" or "Team Tasks": grab which tasks had new activity
+// (so the page can highlight those rows), then clear that tab's badge.
+$newly_notified_task_ids = [];
+if (($active ?? '') === 'my_tasks') {
+    $newly_notified_task_ids = get_unread_task_ids($u['id'], 'my_tasks');
+    mark_tab_read($u['id'], 'my_tasks');
+} elseif (($active ?? '') === 'tasks') {
+    $newly_notified_task_ids = get_unread_task_ids($u['id'], 'tasks');
+    mark_tab_read($u['id'], 'tasks');
+}
+$nav_badge_counts = get_unread_counts($u['id']);
 ?>
 <!DOCTYPE html>
 <html>
@@ -17,7 +29,6 @@ $u = current_user();
 <script src="/assets/js/shell-animate.js?v=<?= @filemtime(__DIR__ . '/../assets/js/shell-animate.js') ?: time() ?>" defer></script>
 </head>
 <body>
-<div id="toast-container" aria-live="polite"></div>
 <input type="checkbox" id="nav-toggle" class="nav-toggle-checkbox">
 <div class="app-shell">
   <div class="sidebar">
@@ -26,10 +37,10 @@ $u = current_user();
       <label for="nav-toggle" class="nav-toggle-btn nav-toggle-close" aria-label="Close menu">&times;</label>
     </div>
     <a href="/dashboard.php" class="<?= ($active ?? '') === 'dashboard' ? 'active' : '' ?>">Home</a>
-    <a href="/my_tasks.php" class="<?= ($active ?? '') === 'my_tasks' ? 'active' : '' ?>">My Tasks</a>
+    <a href="/my_tasks.php" class="<?= ($active ?? '') === 'my_tasks' ? 'active' : '' ?>">My Tasks<?php if ($nav_badge_counts['my_tasks'] > 0): ?> <span class="nav-badge" id="nav-badge-my_tasks"><?= (int)$nav_badge_counts['my_tasks'] ?></span><?php endif; ?></a>
     <a href="/projects.php" class="<?= ($active ?? '') === 'projects' ? 'active' : '' ?>">Projects</a>
     <?php if (in_array($u['role'], ['admin', 'manager'], true)): ?>
-    <a href="/tasks.php" class="<?= ($active ?? '') === 'tasks' ? 'active' : '' ?>">Team Tasks</a>
+    <a href="/tasks.php" class="<?= ($active ?? '') === 'tasks' ? 'active' : '' ?>">Team Tasks<?php if ($nav_badge_counts['tasks'] > 0): ?> <span class="nav-badge" id="nav-badge-tasks"><?= (int)$nav_badge_counts['tasks'] ?></span><?php endif; ?></a>
     <?php endif; ?>
     <?php if ($u['role'] === 'admin'): ?>
     <a href="/users.php" class="<?= ($active ?? '') === 'users' ? 'active' : '' ?>">Team Members</a>

@@ -23,7 +23,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_status'])) {
         $log->execute([$taskId, $u['id'], 'status_changed', $newStatus]);
 
         if ($newStatus === 'done' && $row) {
-            notify_user($row['created_by'], $taskId, $u['name'] . ' marked "' . $row['title'] . '" as Complete.', $u['id']);
+            // The creator/assigner views this via the Team Tasks tab.
+            notify_user($row['created_by'], $taskId, $u['name'] . ' marked "' . $row['title'] . '" as Complete.', $u['id'], 'tasks');
         }
     }
     header('Location: /my_tasks.php');
@@ -50,13 +51,14 @@ foreach ($tasks as $t) {
     else $later[] = $t;
 }
 
-function render_group($title, $rows) {
+function render_group($title, $rows, $newIds = []) {
     $options = simple_status_options();
     echo '<div class="card"><h3>' . h($title) . '</h3><table><tr><th>Title</th><th>Assigned by</th><th>Project</th><th>Status</th><th>Due</th></tr>';
     if (!$rows) echo '<tr><td colspan="5">Nothing here.</td></tr>';
     foreach ($rows as $t) {
         $fileNote = $t['attachment_count'] > 0 ? ' <span title="File attached">&#128206;</span>' : '';
-        echo '<tr><td><a href="/task_view.php?id=' . (int)$t['id'] . '">' . h($t['title']) . '</a>' . $fileNote . '</td>';
+        $newNote = in_array((int)$t['id'], $newIds, true) ? ' <span class="task-new-dot" title="New comment or update"></span>' : '';
+        echo '<tr><td><a href="/task_view.php?id=' . (int)$t['id'] . '">' . h($t['title']) . '</a>' . $fileNote . $newNote . '</td>';
         echo '<td>' . h($t['creator_name'] ?? '—') . '</td><td>' . h($t['project_name']) . '</td>';
         echo '<td><form method="post" style="display:inline">';
         echo '<input type="hidden" name="task_id" value="' . (int)$t['id'] . '">';
@@ -71,8 +73,8 @@ function render_group($title, $rows) {
     echo '</table></div>';
 }
 
-render_group('Overdue', $overdue);
-render_group('Today', $today);
-render_group('Later / no due date', $later);
+render_group('Overdue', $overdue, $newly_notified_task_ids);
+render_group('Today', $today, $newly_notified_task_ids);
+render_group('Later / no due date', $later, $newly_notified_task_ids);
 
 require_once __DIR__ . '/includes/layout_bottom.php';

@@ -166,7 +166,7 @@ $tasks = $pdo->query($sql)->fetchAll();
     <?php foreach ($tasks as $t): ?>
       <tr>
         <td><a href="/task_view.php?id=<?= (int)$t['id'] ?>"><?= h($t['task_code']) ?></a></td>
-        <td><a href="/task_view.php?id=<?= (int)$t['id'] ?>"><?= h($t['title']) ?></a></td>
+        <td><a href="/task_view.php?id=<?= (int)$t['id'] ?>"><?= h($t['title']) ?></a><?php if (in_array((int)$t['id'], $newly_notified_task_ids, true)): ?> <span class="task-new-dot" title="New comment or update"></span><?php endif; ?></td>
         <td><?= h($t['project_name']) ?></td>
         <td><?= h($t['assignee_name'] ?? 'Unassigned') ?></td>
         <td><?= h(ucfirst($t['priority'])) ?></td>

@@ -51,9 +51,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_comment'])) {
         $log = $pdo->prepare('INSERT INTO activity_logs (task_id, user_id, action) VALUES (?,?,?)');
         $log->execute([$taskId, $u['id'], 'commented']);
 
+        // Route each recipient's notification to the tab where they'd actually
+        // see this task: the assignee uses My Tasks, the creator/assigner uses
+        // Team Tasks; anyone else already on the thread (a prior commenter who
+        // is neither) goes by their role - lead/founder/hr see it via Team
+        // Tasks, everyone else via My Tasks.
+        $otherIds = array_diff($recipients, [$task['assignee_id'], $task['created_by']]);
+        $otherRoles = [];
+        if ($otherIds) {
+            $placeholders = implode(',', array_fill(0, count($otherIds), '?'));
+            $roleStmt = $pdo->prepare("SELECT id, role FROM users WHERE id IN ($placeholders)");
+            $roleStmt->execute(array_values($otherIds));
+            foreach ($roleStmt->fetchAll() as $row) {
+                $otherRoles[(int)$row['id']] = $row['role'];
+            }
+        }
+
         $msg = $u['name'] . ' commented on "' . $task['title'] . '".';
         foreach ($recipients as $rid) {
-            notify_user($rid, $taskId, $msg, $u['id']);
+            if ((int)$rid === (int)$task['assignee_id']) {
+                $tab = 'my_tasks';
+            } elseif ((int)$rid === (int)$task['created_by']) {
+                $tab = 'tasks';
+            } else {
+                $tab = in_array($otherRoles[(int)$rid] ?? '', ['admin', 'manager'], true) ? 'tasks' : 'my_tasks';
+            }
+            notify_user($rid, $taskId, $msg, $u['id'], $tab);
         }
     }
     header('Location: /task_view.php?id=' . $taskId);

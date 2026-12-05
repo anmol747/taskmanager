@@ -474,44 +474,29 @@ label { font-size: 13px; color: var(--charcoal); display: block; margin-bottom: 
   cursor: pointer;
 }
 
-/* Live popup notifications (task completed / commented) */
-#toast-container {
-  position: fixed;
-  top: 18px;
-  right: 18px;
-  z-index: 3000;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  max-width: 340px;
+/* Small "new activity" marker next to a task row's title in a list */
+.task-new-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--maroon);
+  margin-left: 6px;
+  vertical-align: middle;
 }
-.app-toast {
+
+/* Sidebar tab notification badges (replaces the earlier popup approach) */
+.nav-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
   background: #fff;
-  border-left: 4px solid var(--maroon);
-  border-radius: 8px;
-  box-shadow: 0 10px 28px rgba(0,0,0,0.18);
-  padding: 12px 36px 12px 14px;
-  font-size: 13px;
-  color: var(--ink);
-  position: relative;
-  opacity: 0;
-  transform: translateX(30px);
-  transition: opacity 0.25s ease, transform 0.25s ease;
-}
-.app-toast.show {
-  opacity: 1;
-  transform: translateX(0);
-}
-.app-toast-close {
-  position: absolute;
-  top: 6px;
-  right: 8px;
-  background: none;
-  border: none;
-  font-size: 16px;
+  color: var(--deep-maroon);
+  font-size: 12px;
+  font-weight: bold;
   line-height: 1;
-  color: #999;
-  cursor: pointer;
-  padding: 2px 4px;
 }
-.app-toast-close:hover { color: var(--maroon); }

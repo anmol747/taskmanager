@@ -4,6 +4,8 @@ require_once __DIR__ . '/../config/db.php';
 
 // Self-healing: create the notifications table the first time it's needed,
 // so this feature doesn't require a manual schema.sql re-import on the live DB.
+// Also self-heals an older install (from the previous toast-popup version)
+// that already has this table but without the `tab` column.
 function ensure_notifications_table() {
     global $pdo;
     $pdo->exec("CREATE TABLE IF NOT EXISTS notifications (
@@ -11,23 +13,66 @@ function ensure_notifications_table() {
         user_id INT NOT NULL,
         task_id INT DEFAULT NULL,
         actor_id INT DEFAULT NULL,
+        tab VARCHAR(20) NOT NULL DEFAULT 'my_tasks',
         message VARCHAR(255) NOT NULL,
         is_read TINYINT(1) NOT NULL DEFAULT 0,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-        INDEX (user_id, is_read)
+        INDEX (user_id, is_read, tab)
     )");
+    try {
+        $pdo->exec("ALTER TABLE notifications ADD COLUMN tab VARCHAR(20) NOT NULL DEFAULT 'my_tasks'");
+    } catch (PDOException $e) {
+        // Column already exists on a fresh install (or genuinely failed) - either way, ignore.
+    }
 }
 
-// Queues an in-app popup notification for a user. Never notifies someone about
-// their own action, and silently no-ops if the recipient is unknown.
-function notify_user($userId, $taskId, $message, $actorId = null) {
+// Queues a badge-count notification for a user on a given sidebar tab
+// ('my_tasks' or 'tasks'). Never notifies someone about their own action,
+// and silently no-ops if the recipient is unknown.
+function notify_user($userId, $taskId, $message, $actorId = null, $tab = 'my_tasks') {
     global $pdo;
     if (!$userId || (int)$userId === (int)$actorId) {
         return;
     }
     ensure_notifications_table();
-    $stmt = $pdo->prepare('INSERT INTO notifications (user_id, task_id, actor_id, message) VALUES (?,?,?,?)');
-    $stmt->execute([$userId, $taskId, $actorId, $message]);
+    $stmt = $pdo->prepare('INSERT INTO notifications (user_id, task_id, actor_id, tab, message) VALUES (?,?,?,?,?)');
+    $stmt->execute([$userId, $taskId, $actorId, $tab, $message]);
+}
+
+// Returns unread notification counts for a user, split by sidebar tab, e.g.
+// ['my_tasks' => 3, 'tasks' => 1]. Used to render nav badges.
+function get_unread_counts($userId) {
+    global $pdo;
+    ensure_notifications_table();
+    $stmt = $pdo->prepare('SELECT tab, COUNT(*) AS c FROM notifications WHERE user_id = ? AND is_read = 0 GROUP BY tab');
+    $stmt->execute([$userId]);
+    $counts = ['my_tasks' => 0, 'tasks' => 0];
+    foreach ($stmt->fetchAll() as $row) {
+        if (isset($counts[$row['tab']])) {
+            $counts[$row['tab']] = (int) $row['c'];
+        }
+    }
+    return $counts;
+}
+
+// Returns the distinct task IDs that have an unread notification for this
+// user on the given tab - used to highlight which rows in the task list
+// got a new comment/completion, right before that tab's badge is cleared.
+function get_unread_task_ids($userId, $tab) {
+    global $pdo;
+    ensure_notifications_table();
+    $stmt = $pdo->prepare('SELECT DISTINCT task_id FROM notifications WHERE user_id = ? AND tab = ? AND is_read = 0 AND task_id IS NOT NULL');
+    $stmt->execute([$userId, $tab]);
+    return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+}
+
+// Marks all of a user's unread notifications on a given tab as read -
+// called when that tab's page loads, so the badge clears.
+function mark_tab_read($userId, $tab) {
+    global $pdo;
+    ensure_notifications_table();
+    $stmt = $pdo->prepare('UPDATE notifications SET is_read = 1 WHERE user_id = ? AND tab = ? AND is_read = 0');
+    $stmt->execute([$userId, $tab]);
 }
 
 function current_user() {

@@ -37,49 +37,41 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 });
 
-// Live popup notifications (task completed / commented on) — polls on every
-// page, whatever tab the user is on, and shows a dismissible toast.
+// Sidebar badge counts (task completed / commented on) — polls quietly on
+// every page, whatever tab the user is on, and updates the small number
+// next to "My Tasks" / "Team Tasks" in place. No popups: the badge itself,
+// and opening that tab, is the whole notification.
 (function () {
+  function applyCount(tab, count) {
+    var link = document.querySelector('.sidebar a[href="/' + (tab === 'my_tasks' ? 'my_tasks' : 'tasks') + '.php"]');
+    if (!link) return;
+    var badge = document.getElementById('nav-badge-' + tab);
+    if (count > 0) {
+      if (!badge) {
+        badge = document.createElement('span');
+        badge.className = 'nav-badge';
+        badge.id = 'nav-badge-' + tab;
+        link.appendChild(document.createTextNode(' '));
+        link.appendChild(badge);
+      }
+      badge.textContent = count;
+    } else if (badge) {
+      badge.remove();
+    }
+  }
+
   function poll() {
     fetch('/notifications_poll.php', { credentials: 'same-origin' })
-      .then(function (r) { return r.ok ? r.json() : []; })
-      .then(function (items) {
-        (items || []).forEach(showToast);
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (counts) {
+        if (!counts) return;
+        applyCount('my_tasks', counts.my_tasks || 0);
+        applyCount('tasks', counts.tasks || 0);
       })
       .catch(function () { /* silent — never break the page over a poll failure */ });
   }
 
-  function showToast(item) {
-    var container = document.getElementById('toast-container');
-    if (!container) return;
-    var toast = document.createElement('div');
-    toast.className = 'app-toast';
-    var text = document.createElement('span');
-    text.textContent = item.message;
-    toast.appendChild(text);
-    var close = document.createElement('button');
-    close.textContent = '×';
-    close.className = 'app-toast-close';
-    close.setAttribute('aria-label', 'Dismiss');
-    close.addEventListener('click', function (e) { e.stopPropagation(); dismiss(toast); });
-    toast.appendChild(close);
-    if (item.url) {
-      toast.style.cursor = 'pointer';
-      toast.addEventListener('click', function () { window.location.href = item.url; });
-    }
-    container.appendChild(toast);
-    requestAnimationFrame(function () { toast.classList.add('show'); });
-    setTimeout(function () { dismiss(toast); }, 9000);
-  }
-
-  function dismiss(toast) {
-    if (!toast || !toast.parentNode) return;
-    toast.classList.remove('show');
-    setTimeout(function () { if (toast.parentNode) toast.parentNode.removeChild(toast); }, 300);
-  }
-
   document.addEventListener('DOMContentLoaded', function () {
-    poll();
     setInterval(poll, 15000);
   });
 })();
