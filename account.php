@@ -30,7 +30,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['change_password'])) {
 }
 ?>
 
-<div class="card" style="max-width:420px;margin-left:auto;margin-right:auto;">
+<div class="card" style="max-width:420px;margin-left:auto;margin-right:auto;text-align:center;">
   <h3 style="margin-top:0;">Change Password</h3>
   <?php if ($error): ?><div class="error"><?= h($error) ?></div><?php endif; ?>
   <?php if ($success): ?><div class="success"><?= h($success) ?></div><?php endif; ?>
@@ -38,13 +38,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['change_password'])) {
     Signed in as <strong><?= h($u['name']) ?></strong> (<?= h($u['email']) ?>).
     Forgot your current password? Ask Hr or Founder to reset it for you.
   </p>
-  <form method="post">
-    <label>Current Password</label>
-    <input type="password" name="current_password" required>
-    <label>New Password</label>
-    <input type="password" name="new_password" minlength="6" required>
-    <label>Confirm New Password</label>
-    <input type="password" name="confirm_password" minlength="6" required>
+  <form method="post" style="text-align:center;">
+    <label style="display:block;text-align:center;">Current Password</label>
+    <input type="password" name="current_password" required style="max-width:280px;margin:0 auto 12px;display:block;">
+    <label style="display:block;text-align:center;">New Password</label>
+    <input type="password" name="new_password" minlength="6" required style="max-width:280px;margin:0 auto 12px;display:block;">
+    <label style="display:block;text-align:center;">Confirm New Password</label>
+    <input type="password" name="confirm_password" minlength="6" required style="max-width:280px;margin:0 auto 12px;display:block;">
     <button class="btn" type="submit" name="change_password" style="margin-top:10px;">Update Password</button>
   </form>
 </div>
