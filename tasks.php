@@ -49,19 +49,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_task'])) {
         trim($_POST['link_url']) ?: null,
         $newAssignee,
         $_POST['priority'],
-        $_POST['task_type'],
-        $_POST['due_date'] ?: null,
+        'other',
+        null,
         $u['id'],
     ]);
     $newTaskId = $pdo->lastInsertId();
 
     save_task_attachment($newTaskId, 'attachment', $u['id']);
-
-    $initialComment = trim($_POST['comment'] ?? '');
-    if ($initialComment !== '') {
-        $cstmt = $pdo->prepare('INSERT INTO comments (task_id, user_id, body) VALUES (?,?,?)');
-        $cstmt->execute([$newTaskId, $u['id'], $initialComment]);
-    }
 
     header('Location: /tasks.php?project_id=' . $projectId);
     exit;
@@ -132,24 +126,12 @@ $tasks = $pdo->query($sql)->fetchAll();
         <label>Priority</label>
         <select name="priority"><option value="medium">Medium</option><option value="urgent">Urgent</option><option value="high">High</option><option value="low">Low</option></select>
       </div>
-      <div>
-        <label>Type</label>
-        <select name="task_type">
-          <option value="design">Design</option><option value="copywriting">Copywriting</option>
-          <option value="video">Video</option><option value="ad_campaign">Ad campaign</option>
-          <option value="seo">SEO</option><option value="reporting">Reporting</option>
-          <option value="meeting">Meeting</option><option value="other">Other</option>
-        </select>
-      </div>
-      <div><label>Due date</label><input type="datetime-local" name="due_date"></div>
     </div>
-    <div class="form-row">
-      <div><label>Description &mdash; what to do</label><textarea name="description" rows="2"></textarea></div>
-      <div><label>Comment (optional, visible to the assignee)</label><textarea name="comment" rows="2"></textarea></div>
-    </div>
-    <div class="form-row">
-      <div><label>Link (optional)</label><input type="url" name="link_url" placeholder="https://..."></div>
-      <div><label>Attach a file (optional)</label><input type="file" name="attachment"></div>
+    <label>Description &mdash; what to do</label>
+    <textarea name="description" rows="3" placeholder="Describe the task..."></textarea>
+    <div class="form-row" style="margin-top:-6px;">
+      <div><input type="url" name="link_url" placeholder="Add a link (optional)"></div>
+      <div><input type="file" name="attachment"></div>
     </div>
     <button class="btn" type="submit" name="add_task">Add task</button>
   </form>
