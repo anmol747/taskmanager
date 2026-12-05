@@ -305,22 +305,47 @@ label { font-size: 13px; color: var(--charcoal); display: block; margin-bottom: 
 .error { color: #a52a2a; font-size: 13px; margin-bottom: 10px; }
 
 /* Rich-text description editor */
-.rte-toolbar { display: flex; gap: 4px; margin-bottom: 6px; flex-wrap: wrap; }
+.rte {
+  border: 1px solid #ddd;
+  border-radius: 10px;
+  overflow: hidden;
+  margin-bottom: 14px;
+  background: #fff;
+}
+.rte:focus-within { border-color: var(--maroon); box-shadow: 0 0 0 3px rgba(123,19,21,0.12); }
+.rte-toolbar {
+  display: flex; gap: 4px; flex-wrap: wrap;
+  padding: 6px 8px;
+  background: #f8f8f8;
+  border-bottom: 1px solid #eee;
+}
 .rte-toolbar button {
-  background: #f3f3f3; border: 1px solid #ddd; border-radius: 4px;
+  background: #fff; border: 1px solid #ddd; border-radius: 4px;
   padding: 4px 11px; font-size: 13px; cursor: pointer; color: var(--ink);
   min-width: 30px;
 }
 .rte-toolbar button:hover { background: var(--blush); }
-.rte-editor, .rte-display {
-  border: 1px solid #ddd; border-radius: 6px; padding: 10px 12px;
-  min-height: 90px; font-size: 14px; background: #fff;
+.rte-editor {
+  padding: 10px 12px;
+  min-height: 90px;
+  font-size: 14px;
 }
-.rte-editor { margin-bottom: 14px; }
-.rte-editor:focus { outline: none; border-color: var(--maroon); box-shadow: 0 0 0 3px rgba(123,19,21,0.12); }
+.rte-editor:focus { outline: none; }
 .rte-editor:empty:before { content: attr(data-placeholder); color: #999; }
+.rte-footer {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 10px;
+  background: #f8f8f8;
+  border-top: 1px solid #eee;
+  font-size: 13px;
+  color: var(--charcoal);
+}
+.rte-footer input[type=file] { font-size: 12px; max-width: 100%; }
 .rte-editor ul, .rte-editor li, .rte-display ul, .rte-display li { margin: 0 0 0 20px; padding: 0; }
-.rte-display { border-color: #eee; background: var(--warm-white); }
+.rte-display {
+  border: 1px solid #eee; border-radius: 6px; padding: 10px 12px;
+  font-size: 14px; background: var(--warm-white);
+}
 .success { color: #1f7a4d; font-size: 13px; margin-bottom: 10px; }
 
 .form-row { display: flex; gap: 20px; }
