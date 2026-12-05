@@ -46,7 +46,7 @@ $u = current_user();
           <span class="user-avatar"><?= h(strtoupper(substr($u['name'], 0, 1))) ?></span>
           <div class="user-info">
             <span class="user-name"><?= h($u['name']) ?></span>
-            <span class="user-role"><?= h(ucfirst($u['role'])) ?></span>
+            <span class="user-role"><?= h($u['designation'] ?: ucfirst($u['role'])) ?></span>
           </div>
         </div>
         <a href="/logout.php" class="btn-logout">Log out</a>
