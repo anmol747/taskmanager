@@ -429,3 +429,45 @@ label { font-size: 13px; color: var(--charcoal); display: block; margin-bottom: 
 @media (max-width: 860px) {
   .account-page { min-height: calc(100vh - 160px); }
 }
+
+/* Edit Team Member popup (Team Members page) */
+.edit-user-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(38,38,38,0.45);
+  z-index: 2000;
+  align-items: center;
+  justify-content: center;
+}
+.edit-user-overlay.open { display: flex; }
+.edit-user-modal {
+  background: #fff;
+  border-radius: 14px;
+  padding: 24px 28px;
+  width: 92%;
+  max-width: 420px;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 20px 50px rgba(0,0,0,0.25);
+}
+.edit-user-modal label { display: block; margin-top: 10px; font-size: 13px; }
+.edit-user-modal input, .edit-user-modal select {
+  width: 100%;
+  box-sizing: border-box;
+}
+.btn-cancel-edit {
+  background: #eee;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  padding: 8px 16px;
+  cursor: pointer;
+  color: var(--ink);
+}
+.btn-edit-user {
+  background: #fff;
+  border: 1px solid var(--maroon);
+  color: var(--maroon);
+  border-radius: 6px;
+  cursor: pointer;
+}

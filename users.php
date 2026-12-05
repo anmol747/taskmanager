@@ -315,47 +315,105 @@ require __DIR__ . '/includes/layout_top.php';
           <input type="password" name="new_password" placeholder="New password" minlength="6" required style="font-size:12px;padding:4px 6px;margin:0;width:110px;">
           <button class="btn" type="submit" name="reset_password" style="padding:4px 8px;font-size:12px;">Reset</button>
         </form>
-        <details>
-          <summary style="cursor:pointer;color:var(--maroon);font-size:12px;">Edit role / designation</summary>
-          <form method="post" style="margin-top:8px;display:flex;flex-direction:column;gap:6px;min-width:220px;">
-            <input type="hidden" name="edit_user_id" value="<?= (int)$u2['id'] ?>">
-            <label style="font-size:11px;margin:0;">Name</label>
-            <input type="text" name="edit_name" value="<?= h($u2['name']) ?>" required style="font-size:12px;padding:4px;margin:0;">
-            <label style="font-size:11px;margin:0;">Role</label>
-            <select name="edit_role" style="font-size:12px;padding:4px;margin:0;">
-              <?php
-                $curChoice = 'executive';
-                if ($u2['role'] === 'admin') { $curChoice = (stripos((string)$u2['designation'], 'hr') === 0) ? 'hr' : 'founder'; }
-                elseif ($u2['role'] === 'manager') { $curChoice = 'team_lead'; }
-                elseif ($u2['role'] === 'team') { $curChoice = 'executive'; }
-              ?>
-              <?php foreach (['founder' => 'Founder', 'hr' => 'Hr', 'team_lead' => 'Team Lead', 'executive' => 'Executive'] as $val => $label): ?>
-                <option value="<?= $val ?>" <?= $curChoice === $val ? 'selected' : '' ?>><?= $label ?></option>
-              <?php endforeach; ?>
-            </select>
-            <label style="font-size:11px;margin:0;">Designation</label>
-            <input type="text" name="edit_designation" value="<?= h($u2['designation'] ?? '') ?>" style="font-size:12px;padding:4px;margin:0;">
-            <label style="font-size:11px;margin:0;">Department</label>
-            <select name="edit_department_id" style="font-size:12px;padding:4px;margin:0;">
-              <option value="">— None —</option>
-              <?php foreach ($departments as $d): ?>
-                <option value="<?= (int)$d['id'] ?>" <?= (isset($u2['department_id']) ? (int)$u2['department_id'] : null) === (int)$d['id'] ? 'selected' : '' ?>><?= h($d['name']) ?></option>
-              <?php endforeach; ?>
-            </select>
-            <label style="font-size:11px;margin:0;">Reports To</label>
-            <select name="edit_reports_to" style="font-size:12px;padding:4px;margin:0;">
-              <option value="">— None —</option>
-              <?php foreach ($managers as $m): if ((int)$m['id'] === (int)$u2['id']) continue; ?>
-                <option value="<?= (int)$m['id'] ?>" <?= (int)($u2['reports_to'] ?? 0) === (int)$m['id'] ? 'selected' : '' ?>><?= h($m['name']) ?> (<?= h(role_label($m['role'], $m['designation'])) ?>)</option>
-              <?php endforeach; ?>
-            </select>
-            <button class="btn" type="submit" name="edit_user" style="padding:4px 8px;font-size:12px;" onclick="return confirm('Update <?= h(addslashes($u2['name'])) ?>\'s role/designation?');">Save</button>
-          </form>
-        </details>
+        <?php
+          $curChoice = 'executive';
+          if ($u2['role'] === 'admin') { $curChoice = (stripos((string)$u2['designation'], 'hr') === 0) ? 'hr' : 'founder'; }
+          elseif ($u2['role'] === 'manager') { $curChoice = 'team_lead'; }
+          elseif ($u2['role'] === 'team') { $curChoice = 'executive'; }
+        ?>
+        <button type="button" class="btn-edit-user"
+          data-id="<?= (int)$u2['id'] ?>"
+          data-name="<?= h($u2['name']) ?>"
+          data-role="<?= h($curChoice) ?>"
+          data-designation="<?= h($u2['designation'] ?? '') ?>"
+          data-department="<?= $u2['department_id'] !== null ? (int)$u2['department_id'] : '' ?>"
+          data-reports="<?= $u2['reports_to'] !== null ? (int)$u2['reports_to'] : '' ?>"
+          style="padding:4px 8px;font-size:12px;">Edit</button>
       </td>
     </tr>
     <?php endforeach; ?>
   </table>
 </div>
+
+<div id="editUserOverlay" class="edit-user-overlay">
+  <div class="edit-user-modal">
+    <h3 style="margin-top:0;">Edit Team Member</h3>
+    <form method="post">
+      <input type="hidden" name="edit_user_id" id="edit_modal_id">
+      <label>Name</label>
+      <input type="text" name="edit_name" id="edit_modal_name" required>
+      <label>Role (controls access)</label>
+      <select name="edit_role" id="edit_modal_role">
+        <option value="founder">Founder</option>
+        <option value="hr">Hr</option>
+        <option value="team_lead">Team Lead</option>
+        <option value="executive">Executive</option>
+      </select>
+      <label>Designation</label>
+      <input type="text" name="edit_designation" id="edit_modal_designation" placeholder="e.g. SEO Executive, Developer">
+      <label>Department</label>
+      <select name="edit_department_id" id="edit_modal_department">
+        <option value="">— None —</option>
+        <?php foreach ($departments as $d): ?>
+          <option value="<?= (int)$d['id'] ?>"><?= h($d['name']) ?></option>
+        <?php endforeach; ?>
+      </select>
+      <label>Reports To</label>
+      <select name="edit_reports_to" id="edit_modal_reports">
+        <option value="">— None —</option>
+        <?php foreach ($managers as $m): ?>
+          <option value="<?= (int)$m['id'] ?>" data-self-id="<?= (int)$m['id'] ?>"><?= h($m['name']) ?> (<?= h(role_label($m['role'], $m['designation'])) ?>)</option>
+        <?php endforeach; ?>
+      </select>
+      <div style="display:flex;gap:10px;margin-top:14px;">
+        <button class="btn" type="submit" name="edit_user">Save Changes</button>
+        <button type="button" class="btn-cancel-edit">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var overlay = document.getElementById('editUserOverlay');
+  var idField = document.getElementById('edit_modal_id');
+  var nameField = document.getElementById('edit_modal_name');
+  var roleField = document.getElementById('edit_modal_role');
+  var desigField = document.getElementById('edit_modal_designation');
+  var deptField = document.getElementById('edit_modal_department');
+  var reportsField = document.getElementById('edit_modal_reports');
+
+  function openModal(btn) {
+    var id = btn.getAttribute('data-id');
+    idField.value = id;
+    nameField.value = btn.getAttribute('data-name') || '';
+    roleField.value = btn.getAttribute('data-role') || 'executive';
+    desigField.value = btn.getAttribute('data-designation') || '';
+    deptField.value = btn.getAttribute('data-department') || '';
+
+    // Hide the "report to self" option, then restore the saved value.
+    [].forEach.call(reportsField.options, function (opt) {
+      opt.hidden = opt.getAttribute('data-self-id') === id;
+    });
+    reportsField.value = btn.getAttribute('data-reports') || '';
+
+    overlay.classList.add('open');
+  }
+  function closeModal() {
+    overlay.classList.remove('open');
+  }
+
+  document.querySelectorAll('.btn-edit-user').forEach(function (btn) {
+    btn.addEventListener('click', function () { openModal(btn); });
+  });
+  overlay.querySelector('.btn-cancel-edit').addEventListener('click', closeModal);
+  overlay.addEventListener('click', function (e) {
+    if (e.target === overlay) closeModal();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') closeModal();
+  });
+});
+</script>
 
 <?php require __DIR__ . '/includes/layout_bottom.php'; ?>
