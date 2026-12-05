@@ -31,14 +31,14 @@ $role_choices = [
     'executive'  => 'team',
 ];
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_user'])) {
     $name = trim($_POST['name'] ?? '');
     $email = trim($_POST['email'] ?? '');
     $password = $_POST['password'] ?? '';
     $roleChoice = $_POST['role'] ?? 'executive';
-    $department_id = $_POST['department_id'] !== '' ? (int) $_POST['department_id'] : null;
-    $reports_to = $_POST['reports_to'] !== '' ? (int) $_POST['reports_to'] : null;
-    $date_of_joining = $_POST['date_of_joining'] !== '' ? $_POST['date_of_joining'] : null;
+    $department_id = ($_POST['department_id'] ?? '') !== '' ? (int) $_POST['department_id'] : null;
+    $reports_to = ($_POST['reports_to'] ?? '') !== '' ? (int) $_POST['reports_to'] : null;
+    $date_of_joining = ($_POST['date_of_joining'] ?? '') !== '' ? $_POST['date_of_joining'] : null;
 
     $deptName = '';
     if ($department_id) {
@@ -249,7 +249,7 @@ require __DIR__ . '/includes/layout_top.php';
         <input type="date" name="date_of_joining">
       </div>
     </div>
-    <button class="btn" type="submit">Add User</button>
+    <button class="btn" type="submit" name="add_user">Add User</button>
   </form>
 </div>
 
