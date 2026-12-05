@@ -126,7 +126,7 @@ a:hover { text-decoration: underline; }
 /* App shell */
 .app-shell {
   display: flex;
-  min-height: calc(100vh - 40px);
+  height: calc(100vh - 40px);
   margin: 20px;
   border-radius: 18px;
   overflow: hidden;
@@ -139,6 +139,8 @@ a:hover { text-decoration: underline; }
   color: #fff;
   padding: 20px 0;
   flex-shrink: 0;
+  overflow-y: auto;
+  height: 100%;
 }
 .sidebar .brand {
   padding: 0 20px 20px;
@@ -163,7 +165,14 @@ a:hover { text-decoration: underline; }
   opacity: 1;
   text-decoration: none;
 }
-.main { flex: 1; padding: 24px 32px; min-width: 0; }
+.main {
+  flex: 1;
+  padding: 24px 32px;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  height: 100%;
+}
 .topbar {
   display: flex;
   justify-content: space-between;
@@ -202,11 +211,11 @@ a:hover { text-decoration: underline; }
   padding: 20px;
   margin-bottom: 20px;
   box-shadow: 0 1px 4px rgba(0,0,0,0.06);
-  overflow-x: auto;
+  overflow-x: hidden;
 }
 
-table { width: 100%; border-collapse: collapse; min-width: 560px; }
-th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #eee; font-size: 14px; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #eee; font-size: 14px; word-break: break-word; overflow-wrap: break-word; }
 th { color: var(--charcoal); font-weight: bold; background: var(--blush); }
 
 /* Mobile nav toggle (pure CSS, no JS) */
@@ -222,7 +231,7 @@ th { color: var(--charcoal); font-weight: bold; background: var(--blush); }
 .nav-toggle-overlay { display: none; }
 
 @media (max-width: 860px) {
-  .app-shell { flex-direction: column; margin: 10px; border-radius: 14px; min-height: calc(100vh - 20px); }
+  .app-shell { flex-direction: column; margin: 10px; border-radius: 14px; height: calc(100vh - 20px); }
   .sidebar {
     position: fixed;
     top: 0; left: 0;
@@ -254,7 +263,7 @@ th { color: var(--charcoal); font-weight: bold; background: var(--blush); }
   .login-box { padding: 24px 20px; max-width: 100%; }
   .main { padding: 12px; }
   .topbar h2 { font-size: 18px; }
-  table { min-width: 480px; }
+  th, td { padding: 8px 6px; font-size: 13px; }
 }
 
 .btn {
