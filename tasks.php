@@ -1,12 +1,32 @@
 <?php
-$page_title = 'Tasks';
+$page_title = 'Team Tasks';
 $active = 'tasks';
 require_once __DIR__ . '/includes/layout_top.php';
+require_role(['admin', 'manager']);
 
 $u = current_user();
+$isAdmin = is_founder_or_hr($u);
 $filterProject = isset($_GET['project_id']) ? (int)$_GET['project_id'] : null;
 
+// Who this user is allowed to assign/reassign tasks to.
+if ($isAdmin) {
+    $assignable = $pdo->query('SELECT id, name, department_id FROM users WHERE active = 1 ORDER BY name')->fetchAll();
+} else {
+    $stmt = $pdo->prepare('SELECT id, name, department_id FROM users WHERE active = 1 AND (department_id = ? OR id = ?) ORDER BY name');
+    $stmt->execute([$u['department_id'], $u['id']]);
+    $assignable = $stmt->fetchAll();
+}
+$assignableIds = array_column($assignable, 'id');
+
+function can_assign_to($userId, $assignableIds) {
+    return in_array((int)$userId, array_map('intval', $assignableIds), true);
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_task'])) {
+    $newAssignee = $_POST['assignee_id'] ?: null;
+    if ($newAssignee !== null && !can_assign_to($newAssignee, $assignableIds)) {
+        die('You can only assign tasks to people in your own department.');
+    }
     $countStmt = $pdo->prepare('SELECT COUNT(*) c FROM tasks WHERE project_id = ?');
     $countStmt->execute([(int)$_POST['project_id']]);
     $n = $countStmt->fetch()['c'] + 1;
@@ -21,7 +41,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_task'])) {
         (int)$_POST['project_id'],
         trim($_POST['title']),
         trim($_POST['description']),
-        $_POST['assignee_id'] ?: null,
+        $newAssignee,
         $_POST['priority'],
         $_POST['task_type'],
         $_POST['due_date'] ?: null,
@@ -31,20 +51,40 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_task'])) {
     exit;
 }
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_status'])) {
-    $stmt = $pdo->prepare('UPDATE tasks SET status = ? WHERE id = ?');
-    $stmt->execute([$_POST['status'], (int)$_POST['task_id']]);
-    $log = $pdo->prepare('INSERT INTO activity_logs (task_id, user_id, action, new_value) VALUES (?,?,?,?)');
-    $log->execute([(int)$_POST['task_id'], $u['id'], 'status_changed', $_POST['status']]);
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['reassign_task'])) {
+    $taskId = (int)$_POST['task_id'];
+    $newAssignee = (int)$_POST['new_assignee_id'];
+    if (!can_assign_to($newAssignee, $assignableIds)) {
+        die('You can only reassign tasks to people in your own department.');
+    }
+    $old = $pdo->prepare('SELECT assignee_id, (SELECT name FROM users WHERE id = tasks.assignee_id) AS old_name FROM tasks WHERE id = ?');
+    $old->execute([$taskId]);
+    $oldRow = $old->fetch();
+
+    $stmt = $pdo->prepare('UPDATE tasks SET assignee_id = ? WHERE id = ?');
+    $stmt->execute([$newAssignee, $taskId]);
+
+    $newName = $pdo->prepare('SELECT name FROM users WHERE id = ?');
+    $newName->execute([$newAssignee]);
+    $newNameVal = $newName->fetch()['name'] ?? '';
+
+    $log = $pdo->prepare('INSERT INTO activity_logs (task_id, user_id, action, old_value, new_value) VALUES (?,?,?,?,?)');
+    $log->execute([$taskId, $u['id'], 'reassigned', $oldRow['old_name'] ?? 'Unassigned', $newNameVal]);
+
     header('Location: ' . $_SERVER['HTTP_REFERER']);
     exit;
 }
 
-$users = $pdo->query('SELECT id, name FROM users WHERE active = 1 ORDER BY name')->fetchAll();
-
-$sql = 'SELECT t.*, p.name AS project_name
-        FROM tasks t JOIN projects p ON p.id = t.project_id';
-if ($filterProject) $sql .= ' WHERE t.project_id = ' . $filterProject;
+$sql = "SELECT t.*, p.name AS project_name, usr.name AS assignee_name, usr.department_id AS assignee_dept
+        FROM tasks t
+        JOIN projects p ON p.id = t.project_id
+        LEFT JOIN users usr ON usr.id = t.assignee_id";
+$where = [];
+if ($filterProject) $where[] = 't.project_id = ' . $filterProject;
+if (!$isAdmin) {
+    $where[] = '(usr.department_id = ' . (int)$u['department_id'] . ' OR t.assignee_id = ' . (int)$u['id'] . ')';
+}
+if ($where) $sql .= ' WHERE ' . implode(' AND ', $where);
 $sql .= ' ORDER BY t.due_date IS NULL, t.due_date ASC';
 $tasks = $pdo->query($sql)->fetchAll();
 ?>
@@ -54,22 +94,22 @@ $tasks = $pdo->query($sql)->fetchAll();
   <h3>Add a task</h3>
   <form method="post">
     <input type="hidden" name="project_id" value="<?= $filterProject ?>">
-    <div style="display:flex;gap:16px;flex-wrap:wrap;">
-      <div style="flex:1;min-width:200px;"><label>Title</label><input type="text" name="title" required></div>
-      <div style="width:150px;">
+    <div class="form-row">
+      <div><label>Title</label><input type="text" name="title" required></div>
+      <div>
         <label>Assignee</label>
         <select name="assignee_id">
           <option value="">Unassigned</option>
-          <?php foreach ($users as $usr): ?><option value="<?= (int)$usr['id'] ?>"><?= h($usr['name']) ?></option><?php endforeach; ?>
+          <?php foreach ($assignable as $usr): ?><option value="<?= (int)$usr['id'] ?>"><?= h($usr['name']) ?></option><?php endforeach; ?>
         </select>
       </div>
-      <div style="width:130px;">
+    </div>
+    <div class="form-row">
+      <div>
         <label>Priority</label>
         <select name="priority"><option value="medium">Medium</option><option value="urgent">Urgent</option><option value="high">High</option><option value="low">Low</option></select>
       </div>
-    </div>
-    <div style="display:flex;gap:16px;flex-wrap:wrap;">
-      <div style="width:170px;">
+      <div>
         <label>Type</label>
         <select name="task_type">
           <option value="design">Design</option><option value="copywriting">Copywriting</option>
@@ -78,8 +118,10 @@ $tasks = $pdo->query($sql)->fetchAll();
           <option value="meeting">Meeting</option><option value="other">Other</option>
         </select>
       </div>
-      <div style="width:220px;"><label>Due date</label><input type="datetime-local" name="due_date"></div>
-      <div style="flex:1;"><label>Description</label><textarea name="description" rows="1"></textarea></div>
+    </div>
+    <div class="form-row">
+      <div><label>Due date</label><input type="datetime-local" name="due_date"></div>
+      <div><label>Description</label><textarea name="description" rows="1"></textarea></div>
     </div>
     <button class="btn" type="submit" name="add_task">Add task</button>
   </form>
@@ -87,29 +129,35 @@ $tasks = $pdo->query($sql)->fetchAll();
 <?php endif; ?>
 
 <div class="card">
-  <h3>Tasks<?= $filterProject ? '' : ' — all projects' ?></h3>
+  <h3><?= $isAdmin ? 'All tasks — every department' : 'Your department\'s tasks' ?></h3>
+  <p style="color:#777;font-size:13px;margin-top:-6px;">
+    Status is updated by whoever currently holds the task (see their My Tasks page). You can check status here and reassign who holds it.
+  </p>
   <table>
-    <tr><th>Code</th><th>Title</th><th>Project</th><th>Priority</th><th>Status</th><th>Due</th></tr>
+    <tr><th>Code</th><th>Title</th><th>Project</th><th>Assigned to</th><th>Priority</th><th>Status</th><th>Due</th><th>Reassign</th></tr>
     <?php foreach ($tasks as $t): ?>
       <tr>
         <td><?= h($t['task_code']) ?></td>
         <td><?= h($t['title']) ?></td>
         <td><?= h($t['project_name']) ?></td>
+        <td><?= h($t['assignee_name'] ?? 'Unassigned') ?></td>
         <td><?= h(ucfirst($t['priority'])) ?></td>
+        <td><span class="badge badge-<?= h(status_badge_class($t['status'])) ?>"><?= h(status_label($t['status'])) ?></span></td>
+        <td><?= $t['due_date'] ? h(date('d M, H:i', strtotime($t['due_date']))) : '—' ?></td>
         <td>
-          <form method="post" style="display:inline">
+          <form method="post" style="display:flex;gap:4px;">
             <input type="hidden" name="task_id" value="<?= (int)$t['id'] ?>">
-            <select name="status" onchange="this.form.submit()" class="badge badge-<?= h($t['status']) ?>" style="border:none;">
-              <?php foreach (['todo','in_progress','in_review','approved','changes_requested','on_hold','cancelled','done'] as $s): ?>
-                <option value="<?= $s ?>" <?= $s === $t['status'] ? 'selected' : '' ?>><?= h(str_replace('_',' ',$s)) ?></option>
+            <select name="new_assignee_id" style="font-size:12px;">
+              <?php foreach ($assignable as $usr): ?>
+                <option value="<?= (int)$usr['id'] ?>" <?= (int)$usr['id'] === (int)$t['assignee_id'] ? 'selected' : '' ?>><?= h($usr['name']) ?></option>
               <?php endforeach; ?>
             </select>
-            <input type="hidden" name="update_status" value="1">
+            <button class="btn" type="submit" name="reassign_task" style="padding:4px 10px;font-size:12px;">Go</button>
           </form>
         </td>
-        <td><?= $t['due_date'] ? h(date('d M, H:i', strtotime($t['due_date']))) : '—' ?></td>
       </tr>
     <?php endforeach; ?>
+    <?php if (!$tasks): ?><tr><td colspan="8">No tasks yet.</td></tr><?php endif; ?>
   </table>
 </div>
 

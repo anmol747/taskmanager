@@ -6,7 +6,19 @@ require_once __DIR__ . '/includes/layout_top.php';
 $u = current_user();
 
 $projectCount = $pdo->query('SELECT COUNT(*) c FROM projects WHERE status = "active"')->fetch()['c'];
-$overdueCount = $pdo->query('SELECT COUNT(*) c FROM tasks WHERE due_date < NOW() AND status NOT IN ("done","cancelled")')->fetch()['c'];
+
+if (is_founder_or_hr($u)) {
+    $overdueCount = $pdo->query('SELECT COUNT(*) c FROM tasks WHERE due_date < NOW() AND status NOT IN ("done","cancelled")')->fetch()['c'];
+} elseif (is_lead($u)) {
+    $stmt = $pdo->prepare('SELECT COUNT(*) c FROM tasks t LEFT JOIN users usr ON usr.id = t.assignee_id
+        WHERE t.due_date < NOW() AND t.status NOT IN ("done","cancelled") AND (usr.department_id = ? OR t.assignee_id = ?)');
+    $stmt->execute([$u['department_id'], $u['id']]);
+    $overdueCount = $stmt->fetch()['c'];
+} else {
+    $stmt = $pdo->prepare('SELECT COUNT(*) c FROM tasks WHERE due_date < NOW() AND status NOT IN ("done","cancelled") AND assignee_id = ?');
+    $stmt->execute([$u['id']]);
+    $overdueCount = $stmt->fetch()['c'];
+}
 
 $myTasksStmt = $pdo->prepare('SELECT t.*, p.name AS project_name
   FROM tasks t
@@ -35,7 +47,7 @@ $myTasks = $myTasksStmt->fetchAll();
       <tr>
         <td><?= h($t['title']) ?></td>
         <td><?= h($t['project_name']) ?></td>
-        <td><span class="badge badge-<?= h($t['status']) ?>"><?= h(str_replace('_',' ',$t['status'])) ?></span></td>
+        <td><span class="badge badge-<?= h(status_badge_class($t['status'])) ?>"><?= h(status_label($t['status'])) ?></span></td>
         <td><?= $t['due_date'] ? h(date('d M, H:i', strtotime($t['due_date']))) : '—' ?></td>
       </tr>
     <?php endforeach; ?>

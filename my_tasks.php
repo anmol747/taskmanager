@@ -4,6 +4,28 @@ $active = 'my_tasks';
 require_once __DIR__ . '/includes/layout_top.php';
 
 $u = current_user();
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_status'])) {
+    $taskId = (int)$_POST['task_id'];
+    $newStatus = $_POST['status'];
+    $allowed = array_keys(simple_status_options());
+
+    // Only the person currently holding the task can change its status (admins can override).
+    $check = $pdo->prepare('SELECT assignee_id FROM tasks WHERE id = ?');
+    $check->execute([$taskId]);
+    $row = $check->fetch();
+    $isHolder = $row && (int)$row['assignee_id'] === (int)$u['id'];
+
+    if (($isHolder || is_founder_or_hr($u)) && in_array($newStatus, $allowed, true)) {
+        $stmt = $pdo->prepare('UPDATE tasks SET status = ? WHERE id = ?');
+        $stmt->execute([$newStatus, $taskId]);
+        $log = $pdo->prepare('INSERT INTO activity_logs (task_id, user_id, action, new_value) VALUES (?,?,?,?)');
+        $log->execute([$taskId, $u['id'], 'status_changed', $newStatus]);
+    }
+    header('Location: /my_tasks.php');
+    exit;
+}
+
 $stmt = $pdo->prepare('SELECT t.*, p.name AS project_name
   FROM tasks t JOIN projects p ON p.id = t.project_id
   WHERE t.assignee_id = ? ORDER BY t.due_date IS NULL, t.due_date ASC');
@@ -22,11 +44,19 @@ foreach ($tasks as $t) {
 }
 
 function render_group($title, $rows) {
+    $options = simple_status_options();
     echo '<div class="card"><h3>' . h($title) . '</h3><table><tr><th>Title</th><th>Project</th><th>Status</th><th>Due</th></tr>';
     if (!$rows) echo '<tr><td colspan="4">Nothing here.</td></tr>';
     foreach ($rows as $t) {
         echo '<tr><td>' . h($t['title']) . '</td><td>' . h($t['project_name']) . '</td>';
-        echo '<td><span class="badge badge-' . h($t['status']) . '">' . h(str_replace('_',' ',$t['status'])) . '</span></td>';
+        echo '<td><form method="post" style="display:inline">';
+        echo '<input type="hidden" name="task_id" value="' . (int)$t['id'] . '">';
+        echo '<select name="status" onchange="this.form.submit()" class="badge badge-' . h(status_badge_class($t['status'])) . '" style="border:none;">';
+        foreach ($options as $value => $label) {
+            $selected = $value === $t['status'] ? 'selected' : '';
+            echo '<option value="' . h($value) . '" ' . $selected . '>' . h($label) . '</option>';
+        }
+        echo '</select><input type="hidden" name="update_status" value="1"></form></td>';
         echo '<td>' . ($t['due_date'] ? h(date('d M, H:i', strtotime($t['due_date']))) : '—') . '</td></tr>';
     }
     echo '</table></div>';
