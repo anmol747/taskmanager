@@ -62,28 +62,22 @@ if (is_founder_or_hr($u)) {
 ?>
 
 <div class="card">
-  <div style="display:flex;gap:20px;">
-    <div><strong style="font-size:22px;color:var(--maroon)"><?= $projectCount ?></strong><br><small>Active projects</small></div>
-    <div><strong style="font-size:22px;color:var(--maroon)"><?= $overdueCount ?></strong><br><small>Overdue tasks</small></div>
-  </div>
-</div>
-
-<div class="card">
-  <h3>Your tasks</h3>
-  <div style="display:flex;gap:20px;flex-wrap:wrap;">
-    <div><strong style="font-size:22px;color:var(--maroon)"><?= $myStatusCounts['Pending'] ?></strong><br><small>Active</small></div>
-    <div><strong style="font-size:22px;color:var(--maroon)"><?= $myStatusCounts['Processing'] ?></strong><br><small>Processing</small></div>
-    <div><strong style="font-size:22px;color:var(--maroon)"><?= $myStatusCounts['Complete'] ?></strong><br><small>Complete</small></div>
+  <div class="stat-row">
+    <div class="stat-box"><strong><?= $projectCount ?></strong><small>Active projects</small></div>
+    <div class="stat-box"><strong><?= $overdueCount ?></strong><small>Overdue tasks</small></div>
+    <div class="stat-box"><strong><?= $myStatusCounts['Pending'] ?></strong><small>Active</small></div>
+    <div class="stat-box"><strong><?= $myStatusCounts['Processing'] ?></strong><small>Processing</small></div>
+    <div class="stat-box"><strong><?= $myStatusCounts['Complete'] ?></strong><small>Complete</small></div>
   </div>
 </div>
 
 <?php if (is_founder_or_hr($u)): ?>
 <div class="card">
-  <div style="display:flex;gap:20px;flex-wrap:wrap;">
-    <div><strong style="font-size:22px;color:var(--maroon)"><?= $memberCount ?></strong><br><small>Active team members</small></div>
-    <div><strong style="font-size:22px;color:var(--maroon)"><?= $statusCounts['Pending'] ?></strong><br><small>Pending company-wide</small></div>
-    <div><strong style="font-size:22px;color:var(--maroon)"><?= $statusCounts['Processing'] ?></strong><br><small>Processing company-wide</small></div>
-    <div><strong style="font-size:22px;color:var(--maroon)"><?= $statusCounts['Complete'] ?></strong><br><small>Complete company-wide</small></div>
+  <div class="stat-row">
+    <div class="stat-box"><strong><?= $memberCount ?></strong><small>Active team members</small></div>
+    <div class="stat-box"><strong><?= $statusCounts['Pending'] ?></strong><small>Pending company-wide</small></div>
+    <div class="stat-box"><strong><?= $statusCounts['Processing'] ?></strong><small>Processing company-wide</small></div>
+    <div class="stat-box"><strong><?= $statusCounts['Complete'] ?></strong><small>Complete company-wide</small></div>
   </div>
 </div>
 
