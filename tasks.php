@@ -8,14 +8,14 @@ $u = current_user();
 $isAdmin = is_founder_or_hr($u);
 $filterProject = isset($_GET['project_id']) ? (int)$_GET['project_id'] : null;
 
-// Who this user is allowed to assign/reassign tasks to.
-if ($isAdmin) {
-    $assignable = $pdo->query('SELECT id, name, department_id FROM users WHERE active = 1 ORDER BY name')->fetchAll();
-} else {
-    $stmt = $pdo->prepare('SELECT id, name, department_id FROM users WHERE active = 1 AND (department_id = ? OR id = ?) ORDER BY name');
-    $stmt->execute([$u['department_id'], $u['id']]);
-    $assignable = $stmt->fetchAll();
-}
+// Who this user is allowed to assign/reassign tasks to. Team Leads can assign
+// across departments (e.g. a Developer needing an image from a Designer),
+// same as Founder/Hr.
+$assignable = $pdo->query('
+    SELECT u.id, u.name, u.department_id, d.name AS department_name
+    FROM users u LEFT JOIN departments d ON d.id = u.department_id
+    WHERE u.active = 1 ORDER BY u.name
+')->fetchAll();
 $assignableIds = array_column($assignable, 'id');
 $projects = $pdo->query('SELECT id, name, code FROM projects ORDER BY name')->fetchAll();
 
@@ -30,7 +30,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_task'])) {
     }
     $newAssignee = $_POST['assignee_id'] ?: null;
     if ($newAssignee !== null && !can_assign_to($newAssignee, $assignableIds)) {
-        die('You can only assign tasks to people in your own department.');
+        die('That person is not an active team member.');
     }
     $countStmt = $pdo->prepare('SELECT COUNT(*) c FROM tasks WHERE project_id = ?');
     $countStmt->execute([$projectId]);
@@ -66,7 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['reassign_task'])) {
     $taskId = (int)$_POST['task_id'];
     $newAssignee = (int)$_POST['new_assignee_id'];
     if (!can_assign_to($newAssignee, $assignableIds)) {
-        die('You can only reassign tasks to people in your own department.');
+        die('That person is not an active team member.');
     }
     $old = $pdo->prepare('SELECT assignee_id, (SELECT name FROM users WHERE id = tasks.assignee_id) AS old_name FROM tasks WHERE id = ?');
     $old->execute([$taskId]);
@@ -126,7 +126,7 @@ $tasks = $pdo->query($sql)->fetchAll();
         <label>Assignee</label>
         <select name="assignee_id">
           <option value="">Unassigned</option>
-          <?php foreach ($assignable as $usr): ?><option value="<?= (int)$usr['id'] ?>"><?= h($usr['name']) ?></option><?php endforeach; ?>
+          <?php foreach ($assignable as $usr): ?><option value="<?= (int)$usr['id'] ?>"><?= h($usr['name']) ?><?= $usr['department_name'] ? ' (' . h($usr['department_name']) . ')' : '' ?></option><?php endforeach; ?>
         </select>
       </div>
     </div>
@@ -177,7 +177,7 @@ $tasks = $pdo->query($sql)->fetchAll();
             <input type="hidden" name="task_id" value="<?= (int)$t['id'] ?>">
             <select name="new_assignee_id" style="font-size:12px;">
               <?php foreach ($assignable as $usr): ?>
-                <option value="<?= (int)$usr['id'] ?>" <?= (int)$usr['id'] === (int)$t['assignee_id'] ? 'selected' : '' ?>><?= h($usr['name']) ?></option>
+                <option value="<?= (int)$usr['id'] ?>" <?= (int)$usr['id'] === (int)$t['assignee_id'] ? 'selected' : '' ?>><?= h($usr['name']) ?><?= $usr['department_name'] ? ' (' . h($usr['department_name']) . ')' : '' ?></option>
               <?php endforeach; ?>
             </select>
             <input type="text" name="reassign_comment" placeholder="Note (e.g. why it's sent back)" style="font-size:12px;padding:4px 6px;margin:0;">
