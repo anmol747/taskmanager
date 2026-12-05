@@ -1,0 +1,103 @@
+-- Task Manager Task Tracker CRM — core schema (Phase 1 skeleton)
+-- Client and Project are merged into one level: "projects" now carries client info directly.
+-- Import this directly into your existing Hostinger database (no CREATE DATABASE/USE needed).
+
+CREATE TABLE departments (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(100) NOT NULL UNIQUE,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE users (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(150) NOT NULL,
+  email VARCHAR(150) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  role ENUM('admin','manager','team','client','guest') NOT NULL DEFAULT 'team',
+  designation VARCHAR(100) DEFAULT NULL,
+  department_id INT DEFAULT NULL,
+  reports_to INT DEFAULT NULL,
+  date_of_joining DATE DEFAULT NULL,
+  avatar VARCHAR(255) DEFAULT NULL,
+  active TINYINT(1) NOT NULL DEFAULT 1,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (department_id) REFERENCES departments(id) ON DELETE SET NULL,
+  FOREIGN KEY (reports_to) REFERENCES users(id) ON DELETE SET NULL
+);
+
+CREATE TABLE projects (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(150) NOT NULL,
+  code VARCHAR(20) NOT NULL UNIQUE,
+  industry VARCHAR(100) DEFAULT NULL,
+  contact_name VARCHAR(150) DEFAULT NULL,
+  contact_email VARCHAR(150) DEFAULT NULL,
+  contact_phone VARCHAR(30) DEFAULT NULL,
+  type ENUM('one_time','recurring') NOT NULL DEFAULT 'one_time',
+  start_date DATE DEFAULT NULL,
+  end_date DATE DEFAULT NULL,
+  owner_id INT DEFAULT NULL,
+  status ENUM('active','on_hold','completed','cancelled') NOT NULL DEFAULT 'active',
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE SET NULL
+);
+
+CREATE TABLE project_team (
+  project_id INT NOT NULL,
+  user_id INT NOT NULL,
+  PRIMARY KEY (project_id, user_id),
+  FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE tasks (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  task_code VARCHAR(30) NOT NULL UNIQUE,
+  project_id INT NOT NULL,
+  parent_task_id INT DEFAULT NULL,
+  title VARCHAR(200) NOT NULL,
+  description TEXT DEFAULT NULL,
+  assignee_id INT DEFAULT NULL,
+  status ENUM('todo','in_progress','in_review','approved','changes_requested','on_hold','cancelled','done') NOT NULL DEFAULT 'todo',
+  priority ENUM('urgent','high','medium','low') NOT NULL DEFAULT 'medium',
+  task_type ENUM('design','copywriting','video','ad_campaign','seo','reporting','meeting','other') NOT NULL DEFAULT 'other',
+  start_date DATE DEFAULT NULL,
+  due_date DATETIME DEFAULT NULL,
+  estimated_hours DECIMAL(6,2) DEFAULT NULL,
+  created_by INT DEFAULT NULL,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+  FOREIGN KEY (parent_task_id) REFERENCES tasks(id) ON DELETE CASCADE,
+  FOREIGN KEY (assignee_id) REFERENCES users(id) ON DELETE SET NULL,
+  FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+);
+
+CREATE TABLE comments (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  task_id INT NOT NULL,
+  user_id INT NOT NULL,
+  body TEXT NOT NULL,
+  is_internal TINYINT(1) NOT NULL DEFAULT 1,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE CASCADE,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE activity_logs (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  task_id INT NOT NULL,
+  user_id INT DEFAULT NULL,
+  action VARCHAR(100) NOT NULL,
+  old_value VARCHAR(255) DEFAULT NULL,
+  new_value VARCHAR(255) DEFAULT NULL,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE CASCADE
+);
+
+-- Seed: starter departments — add/remove your own from the Departments page later
+INSERT INTO departments (name) VALUES ('SEO'), ('Development'), ('Design'), ('Ads / Paid Media'), ('Content');
+
+-- Seed: one admin user. Change this password after first login.
+-- Password below is: ChangeMe123!
+INSERT INTO users (name, email, password_hash, role, designation) VALUES
+('Sanjay Ananda', 'admin@oddtusk.com', '$2y$10$a8Uwh8BhbsxCEKCi/T4dROq9Ai5SIgjE4CEXPrxW.KiR22MWNHFbW', 'admin', 'Founder & CEO');
