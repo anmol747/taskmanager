@@ -69,6 +69,7 @@ $attachments = $attachments->fetchAll();
     Due: <?= $task['due_date'] ? h(date('d M, H:i', strtotime($task['due_date']))) : '&mdash;' ?>
   </p>
   <?php if ($task['description']): ?><p><?= nl2br(h($task['description'])) ?></p><?php endif; ?>
+  <?php if (!empty($task['link_url'])): ?><p>Link: <a href="<?= h($task['link_url']) ?>" target="_blank" rel="noopener noreferrer"><?= h($task['link_url']) ?></a></p><?php endif; ?>
   <p style="color:#999;font-size:12px;">Created by <?= h($task['creator_name'] ?? 'Unknown') ?></p>
 </div>
 

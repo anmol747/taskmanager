@@ -57,6 +57,7 @@ CREATE TABLE tasks (
   parent_task_id INT DEFAULT NULL,
   title VARCHAR(200) NOT NULL,
   description TEXT DEFAULT NULL,
+  link_url VARCHAR(500) DEFAULT NULL,
   assignee_id INT DEFAULT NULL,
   status ENUM('todo','in_progress','in_review','approved','changes_requested','on_hold','cancelled','done') NOT NULL DEFAULT 'todo',
   priority ENUM('urgent','high','medium','low') NOT NULL DEFAULT 'medium',

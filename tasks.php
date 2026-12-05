@@ -40,12 +40,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_task'])) {
     $projectCode = $codeStmt->fetch()['code'] ?? 'GEN';
     $taskCode = $projectCode . '-' . (100 + $n);
 
-    $stmt = $pdo->prepare('INSERT INTO tasks (task_code, project_id, title, description, assignee_id, priority, task_type, due_date, created_by) VALUES (?,?,?,?,?,?,?,?,?)');
+    $stmt = $pdo->prepare('INSERT INTO tasks (task_code, project_id, title, description, link_url, assignee_id, priority, task_type, due_date, created_by) VALUES (?,?,?,?,?,?,?,?,?,?)');
     $stmt->execute([
         $taskCode,
         $projectId,
         trim($_POST['title']),
         trim($_POST['description']),
+        trim($_POST['link_url']) ?: null,
         $newAssignee,
         $_POST['priority'],
         $_POST['task_type'],
@@ -143,10 +144,11 @@ $tasks = $pdo->query($sql)->fetchAll();
       <div><label>Due date</label><input type="datetime-local" name="due_date"></div>
     </div>
     <div class="form-row">
-      <div><label>Description</label><textarea name="description" rows="2"></textarea></div>
+      <div><label>Description &mdash; what to do</label><textarea name="description" rows="2"></textarea></div>
       <div><label>Comment (optional, visible to the assignee)</label><textarea name="comment" rows="2"></textarea></div>
     </div>
     <div class="form-row">
+      <div><label>Link (optional)</label><input type="url" name="link_url" placeholder="https://..."></div>
       <div><label>Attach a file (optional)</label><input type="file" name="attachment"></div>
     </div>
     <button class="btn" type="submit" name="add_task">Add task</button>
