@@ -131,7 +131,7 @@ a:hover { text-decoration: underline; }
   margin: 20px;
 }
 .sidebar {
-  width: 220px;
+  width: clamp(220px, 16vw, 260px);
   background: var(--maroon);
   color: #fff;
   padding: 20px 0;
@@ -155,12 +155,16 @@ a:hover { text-decoration: underline; }
 .brand-logo { display: flex; align-items: center; gap: 10px; }
 .brand-logo img { width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0; }
 .sidebar a {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
   color: #fff;
-  padding: 10px 16px;
-  margin: 5px 12px;
+  padding: 14px 18px;
+  margin: 8px 14px;
+  font-size: 15px;
   opacity: 0.9;
-  border-radius: 12px;
+  border-radius: 14px;
   background: rgba(255,255,255,0.06);
   border: 1px solid rgba(255,255,255,0.10);
   backdrop-filter: blur(6px);
