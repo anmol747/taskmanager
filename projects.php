@@ -105,7 +105,7 @@ $projects = $pdo->query('SELECT p.*, u.name AS owner_name FROM projects p LEFT J
         <td><?= h($p['code']) ?></td>
         <td><?= h($p['name']) ?></td>
         <td><?= h($p['industry']) ?></td>
-        <td><?= h($p['owner_name'] ?? '—') ?></td>
+        <td><?= h($p['contact_name'] ?: '—') ?></td>
         <td><?= h($p['status']) ?></td>
         <td><a href="/tasks.php?project_id=<?= (int)$p['id'] ?>">View tasks</a></td>
         <td><a href="/projects.php?edit=<?= (int)$p['id'] ?>">Edit</a></td>
