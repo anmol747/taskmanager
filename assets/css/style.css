@@ -157,13 +157,28 @@ a:hover { text-decoration: underline; }
 .sidebar a {
   display: block;
   color: #fff;
-  padding: 10px 20px;
-  opacity: 0.85;
+  padding: 10px 16px;
+  margin: 5px 12px;
+  opacity: 0.9;
+  border-radius: 12px;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.10);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  transition: background 0.2s ease, transform 0.15s ease;
 }
-.sidebar a:hover, .sidebar a.active {
-  background: var(--deep-maroon);
+.sidebar a:hover {
+  background: rgba(255,255,255,0.14);
   opacity: 1;
   text-decoration: none;
+  transform: translateX(2px);
+}
+.sidebar a.active {
+  background: rgba(255,255,255,0.22);
+  border-color: rgba(255,255,255,0.3);
+  opacity: 1;
+  text-decoration: none;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.18);
 }
 .main {
   flex: 1;
