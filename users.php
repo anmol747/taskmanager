@@ -84,6 +84,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+// Reset a user's password (Founder/Hr only — this whole page already requires admin).
+$resetSuccess = '';
+$resetError = '';
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['reset_password'])) {
+    $resetId = (int) $_POST['reset_user_id'];
+    $newPassword = $_POST['new_password'] ?? '';
+    if (strlen($newPassword) < 6) {
+        $resetError = 'New password must be at least 6 characters.';
+    } else {
+        $nameStmt = $pdo->prepare('SELECT name FROM users WHERE id = ?');
+        $nameStmt->execute([$resetId]);
+        $target = $nameStmt->fetch();
+        if (!$target) {
+            $resetError = 'User not found.';
+        } else {
+            $hash = password_hash($newPassword, PASSWORD_DEFAULT);
+            $stmt = $pdo->prepare('UPDATE users SET password_hash = ? WHERE id = ?');
+            $stmt->execute([$hash, $resetId]);
+            $resetSuccess = "Password reset for \"{$target['name']}\". Share the new password with them directly.";
+        }
+    }
+}
+
 // Toggle active/inactive
 if (isset($_GET['toggle'])) {
     $id = (int) $_GET['toggle'];
@@ -232,6 +255,8 @@ require __DIR__ . '/includes/layout_top.php';
 
 <div class="card">
   <h3 style="margin-top:0;">All Team Members</h3>
+  <?php if ($resetError): ?><div class="error"><?= h($resetError) ?></div><?php endif; ?>
+  <?php if ($resetSuccess): ?><div class="success"><?= h($resetSuccess) ?></div><?php endif; ?>
   <table>
     <tr><th>Name</th><th>Role</th><th>Designation</th><th>Department</th><th>Reports To</th><th>Joined</th><th>Status</th><th></th></tr>
     <?php foreach ($users as $u2): ?>
@@ -243,12 +268,17 @@ require __DIR__ . '/includes/layout_top.php';
       <td><?= h($u2['manager_name'] ?: '—') ?></td>
       <td><?= $u2['date_of_joining'] ? h(date('d M Y', strtotime($u2['date_of_joining']))) : '—' ?></td>
       <td><?= $u2['active'] ? '<span class="badge badge-approved">Active</span>' : '<span class="badge badge-changes_requested">Disabled</span>' ?></td>
-      <td>
+      <td style="display:flex;flex-direction:column;gap:4px;min-width:150px;">
         <?php if ((int)$u2['id'] !== (int)current_user()['id']): ?>
           <a href="?toggle=<?= (int)$u2['id'] ?>" onclick="return confirm('<?= $u2['active'] ? 'Disable' : 'Enable' ?> this user?')"><?= $u2['active'] ? 'Disable' : 'Enable' ?></a>
         <?php else: ?>
           <span style="color:#999;">(you)</span>
         <?php endif; ?>
+        <form method="post" style="display:flex;gap:4px;" onsubmit="return confirm('Set a new password for <?= h(addslashes($u2['name'])) ?>?');">
+          <input type="hidden" name="reset_user_id" value="<?= (int)$u2['id'] ?>">
+          <input type="password" name="new_password" placeholder="New password" minlength="6" required style="font-size:12px;padding:4px 6px;margin:0;width:110px;">
+          <button class="btn" type="submit" name="reset_password" style="padding:4px 8px;font-size:12px;">Reset</button>
+        </form>
       </td>
     </tr>
     <?php endforeach; ?>
