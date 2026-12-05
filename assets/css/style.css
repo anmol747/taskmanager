@@ -134,7 +134,7 @@ a:hover { text-decoration: underline; }
   width: clamp(220px, 16vw, 260px);
   background: var(--maroon);
   color: #fff;
-  padding: 20px;
+  padding: 20px 0;
   box-sizing: border-box;
   flex-shrink: 0;
   overflow-y: auto;
@@ -144,7 +144,7 @@ a:hover { text-decoration: underline; }
   box-shadow: 0 10px 30px rgba(0,0,0,0.14);
 }
 .sidebar .brand {
-  padding: 0 0 20px;
+  padding: 0 20px 20px;
   font-size: 18px;
   font-weight: bold;
   border-bottom: 1px solid rgba(255,255,255,0.15);
@@ -157,36 +157,26 @@ a:hover { text-decoration: underline; }
 .brand-logo img { width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0; }
 .sidebar a {
   box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
+  display: block;
   color: #fff;
-  width: fit-content;
-  min-width: 140px;
-  max-width: 100%;
-  margin: 6px auto;
-  padding: 11px 14px;
-  font-size: 14px;
-  opacity: 0.9;
-  border-radius: 14px;
-  background: rgba(255,255,255,0.06);
-  border: 1px solid rgba(255,255,255,0.10);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  transition: background 0.2s ease, transform 0.15s ease;
+  font-weight: bold;
+  padding: 12px 20px;
+  opacity: 0.85;
+  background-color: transparent;
+  border-bottom: 4px solid transparent;
+  transition: background-color 0.25s ease, border-color 0.25s ease, opacity 0.2s ease;
 }
 .sidebar a:hover {
-  background: rgba(255,255,255,0.14);
+  background-color: rgba(255,255,255,0.12);
+  border-bottom-color: #fff;
   opacity: 1;
   text-decoration: none;
 }
 .sidebar a.active {
-  background: rgba(255,255,255,0.22);
-  border-color: rgba(255,255,255,0.3);
+  background-color: rgba(255,255,255,0.16);
+  border-bottom-color: #fff;
   opacity: 1;
   text-decoration: none;
-  box-shadow: 0 4px 14px rgba(0,0,0,0.18);
 }
 .main {
   flex: 1;
