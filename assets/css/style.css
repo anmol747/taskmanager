@@ -134,7 +134,8 @@ a:hover { text-decoration: underline; }
   width: clamp(220px, 16vw, 260px);
   background: var(--maroon);
   color: #fff;
-  padding: 20px 0;
+  padding: 20px;
+  box-sizing: border-box;
   flex-shrink: 0;
   overflow-y: auto;
   overflow-x: hidden;
@@ -143,7 +144,7 @@ a:hover { text-decoration: underline; }
   box-shadow: 0 10px 30px rgba(0,0,0,0.14);
 }
 .sidebar .brand {
-  padding: 0 20px 20px;
+  padding: 0 0 20px;
   font-size: 18px;
   font-weight: bold;
   border-bottom: 1px solid rgba(255,255,255,0.15);
@@ -161,9 +162,9 @@ a:hover { text-decoration: underline; }
   justify-content: center;
   text-align: center;
   color: #fff;
+  width: 100%;
   padding: 14px 18px;
-  width: calc(100% - 40px);
-  margin: 8px auto;
+  margin: 8px 0;
   font-size: 15px;
   opacity: 0.9;
   border-radius: 14px;
@@ -177,7 +178,6 @@ a:hover { text-decoration: underline; }
   background: rgba(255,255,255,0.14);
   opacity: 1;
   text-decoration: none;
-  transform: translateX(2px);
 }
 .sidebar a.active {
   background: rgba(255,255,255,0.22);
