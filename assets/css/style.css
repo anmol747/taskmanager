@@ -162,9 +162,11 @@ a:hover { text-decoration: underline; }
   justify-content: center;
   text-align: center;
   color: #fff;
-  width: 100%;
+  width: fit-content;
+  min-width: 140px;
+  max-width: 100%;
+  margin: 6px auto;
   padding: 11px 14px;
-  margin: 6px 0;
   font-size: 14px;
   opacity: 0.9;
   border-radius: 14px;
