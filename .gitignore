@@ -1,2 +1,4 @@
 config/db.php
 deploy.php
+uploads/tasks/*
+!uploads/tasks/.gitkeep

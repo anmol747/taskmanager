@@ -1,0 +1,110 @@
+<?php
+$page_title = 'Task';
+$active = '';
+require_once __DIR__ . '/includes/layout_top.php';
+
+$u = current_user();
+$taskId = (int)($_GET['id'] ?? 0);
+
+$stmt = $pdo->prepare('SELECT t.*, p.name AS project_name, p.code AS project_code,
+    usr.name AS assignee_name, usr.department_id AS assignee_dept,
+    creator.name AS creator_name
+  FROM tasks t
+  JOIN projects p ON p.id = t.project_id
+  LEFT JOIN users usr ON usr.id = t.assignee_id
+  LEFT JOIN users creator ON creator.id = t.created_by
+  WHERE t.id = ?');
+$stmt->execute([$taskId]);
+$task = $stmt->fetch();
+if (!$task) {
+    http_response_code(404);
+    die('Task not found.');
+}
+
+$isAdmin = is_founder_or_hr($u);
+$canAccess = $isAdmin
+    || (int)$task['assignee_id'] === (int)$u['id']
+    || (int)$task['created_by'] === (int)$u['id']
+    || (is_lead($u) && $task['assignee_dept'] !== null && (int)$task['assignee_dept'] === (int)$u['department_id']);
+
+if (!$canAccess) {
+    http_response_code(403);
+    die('You do not have access to this task.');
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_comment'])) {
+    $body = trim($_POST['body'] ?? '');
+    if ($body !== '') {
+        $stmt = $pdo->prepare('INSERT INTO comments (task_id, user_id, body) VALUES (?,?,?)');
+        $stmt->execute([$taskId, $u['id'], $body]);
+        $log = $pdo->prepare('INSERT INTO activity_logs (task_id, user_id, action) VALUES (?,?,?)');
+        $log->execute([$taskId, $u['id'], 'commented']);
+    }
+    header('Location: /task_view.php?id=' . $taskId);
+    exit;
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_attachment'])) {
+    save_task_attachment($taskId, 'attachment', $u['id']);
+    header('Location: /task_view.php?id=' . $taskId);
+    exit;
+}
+
+$comments = $pdo->prepare('SELECT c.*, usr.name AS author_name FROM comments c JOIN users usr ON usr.id = c.user_id WHERE c.task_id = ? ORDER BY c.created_at ASC');
+$comments->execute([$taskId]);
+$comments = $comments->fetchAll();
+
+$attachments = $pdo->prepare('SELECT a.*, usr.name AS uploader_name FROM attachments a LEFT JOIN users usr ON usr.id = a.uploaded_by WHERE a.task_id = ? ORDER BY a.created_at DESC');
+$attachments->execute([$taskId]);
+$attachments = $attachments->fetchAll();
+?>
+
+<div class="card">
+  <h3><?= h($task['task_code']) ?> &middot; <?= h($task['title']) ?></h3>
+  <p style="color:#777;font-size:13px;">
+    Project: <?= h($task['project_name']) ?> &nbsp;|&nbsp;
+    Assigned to: <?= h($task['assignee_name'] ?? 'Unassigned') ?> &nbsp;|&nbsp;
+    Priority: <?= h(ucfirst($task['priority'])) ?> &nbsp;|&nbsp;
+    Status: <span class="badge badge-<?= h(status_badge_class($task['status'])) ?>"><?= h(status_label($task['status'])) ?></span> &nbsp;|&nbsp;
+    Due: <?= $task['due_date'] ? h(date('d M, H:i', strtotime($task['due_date']))) : '&mdash;' ?>
+  </p>
+  <?php if ($task['description']): ?><p><?= nl2br(h($task['description'])) ?></p><?php endif; ?>
+  <p style="color:#999;font-size:12px;">Created by <?= h($task['creator_name'] ?? 'Unknown') ?></p>
+</div>
+
+<div class="card">
+  <h3>Attachments</h3>
+  <table>
+    <tr><th>File</th><th>Uploaded by</th><th>Date</th></tr>
+    <?php foreach ($attachments as $a): ?>
+      <tr>
+        <td><a href="/uploads/tasks/<?= h($a['stored_name']) ?>" download="<?= h($a['original_name']) ?>"><?= h($a['original_name']) ?></a></td>
+        <td><?= h($a['uploader_name'] ?? 'Unknown') ?></td>
+        <td><?= h(date('d M, H:i', strtotime($a['created_at']))) ?></td>
+      </tr>
+    <?php endforeach; ?>
+    <?php if (!$attachments): ?><tr><td colspan="3">No files yet.</td></tr><?php endif; ?>
+  </table>
+  <form method="post" enctype="multipart/form-data" style="margin-top:10px;display:flex;gap:8px;align-items:center;">
+    <input type="file" name="attachment" required>
+    <button class="btn" type="submit" name="add_attachment">Upload</button>
+  </form>
+</div>
+
+<div class="card">
+  <h3>Comments</h3>
+  <?php foreach ($comments as $c): ?>
+    <div style="border-bottom:1px solid #eee;padding:8px 0;">
+      <strong><?= h($c['author_name']) ?></strong>
+      <span style="color:#999;font-size:12px;"><?= h(date('d M, H:i', strtotime($c['created_at']))) ?></span>
+      <p style="margin:4px 0 0;"><?= nl2br(h($c['body'])) ?></p>
+    </div>
+  <?php endforeach; ?>
+  <?php if (!$comments): ?><p style="color:#777;">No comments yet.</p><?php endif; ?>
+  <form method="post" style="margin-top:10px;">
+    <textarea name="body" rows="2" placeholder="Write a comment..." required></textarea>
+    <button class="btn" type="submit" name="add_comment">Post comment</button>
+  </form>
+</div>
+
+<?php require_once __DIR__ . '/includes/layout_bottom.php'; ?>

@@ -17,28 +17,33 @@ if ($isAdmin) {
     $assignable = $stmt->fetchAll();
 }
 $assignableIds = array_column($assignable, 'id');
+$projects = $pdo->query('SELECT id, name, code FROM projects ORDER BY name')->fetchAll();
 
 function can_assign_to($userId, $assignableIds) {
     return in_array((int)$userId, array_map('intval', $assignableIds), true);
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_task'])) {
+    $projectId = (int)($_POST['project_id'] ?? 0);
+    if (!$projectId) {
+        die('Please choose a project.');
+    }
     $newAssignee = $_POST['assignee_id'] ?: null;
     if ($newAssignee !== null && !can_assign_to($newAssignee, $assignableIds)) {
         die('You can only assign tasks to people in your own department.');
     }
     $countStmt = $pdo->prepare('SELECT COUNT(*) c FROM tasks WHERE project_id = ?');
-    $countStmt->execute([(int)$_POST['project_id']]);
+    $countStmt->execute([$projectId]);
     $n = $countStmt->fetch()['c'] + 1;
     $codeStmt = $pdo->prepare('SELECT code FROM projects WHERE id = ?');
-    $codeStmt->execute([(int)$_POST['project_id']]);
+    $codeStmt->execute([$projectId]);
     $projectCode = $codeStmt->fetch()['code'] ?? 'GEN';
     $taskCode = $projectCode . '-' . (100 + $n);
 
     $stmt = $pdo->prepare('INSERT INTO tasks (task_code, project_id, title, description, assignee_id, priority, task_type, due_date, created_by) VALUES (?,?,?,?,?,?,?,?,?)');
     $stmt->execute([
         $taskCode,
-        (int)$_POST['project_id'],
+        $projectId,
         trim($_POST['title']),
         trim($_POST['description']),
         $newAssignee,
@@ -47,7 +52,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_task'])) {
         $_POST['due_date'] ?: null,
         $u['id'],
     ]);
-    header('Location: /tasks.php?project_id=' . (int)$_POST['project_id']);
+    $newTaskId = $pdo->lastInsertId();
+
+    save_task_attachment($newTaskId, 'attachment', $u['id']);
+
+    $initialComment = trim($_POST['comment'] ?? '');
+    if ($initialComment !== '') {
+        $cstmt = $pdo->prepare('INSERT INTO comments (task_id, user_id, body) VALUES (?,?,?)');
+        $cstmt->execute([$newTaskId, $u['id'], $initialComment]);
+    }
+
+    header('Location: /tasks.php?project_id=' . $projectId);
     exit;
 }
 
@@ -89,12 +104,19 @@ $sql .= ' ORDER BY t.due_date IS NULL, t.due_date ASC';
 $tasks = $pdo->query($sql)->fetchAll();
 ?>
 
-<?php if ($filterProject): ?>
 <div class="card">
   <h3>Add a task</h3>
-  <form method="post">
-    <input type="hidden" name="project_id" value="<?= $filterProject ?>">
+  <form method="post" enctype="multipart/form-data">
     <div class="form-row">
+      <div>
+        <label>Project</label>
+        <select name="project_id" required>
+          <option value="">Select project</option>
+          <?php foreach ($projects as $p): ?>
+            <option value="<?= (int)$p['id'] ?>" <?= $filterProject === (int)$p['id'] ? 'selected' : '' ?>><?= h($p['name']) ?> (<?= h($p['code']) ?>)</option>
+          <?php endforeach; ?>
+        </select>
+      </div>
       <div><label>Title</label><input type="text" name="title" required></div>
       <div>
         <label>Assignee</label>
@@ -118,15 +140,18 @@ $tasks = $pdo->query($sql)->fetchAll();
           <option value="meeting">Meeting</option><option value="other">Other</option>
         </select>
       </div>
+      <div><label>Due date</label><input type="datetime-local" name="due_date"></div>
     </div>
     <div class="form-row">
-      <div><label>Due date</label><input type="datetime-local" name="due_date"></div>
-      <div><label>Description</label><textarea name="description" rows="1"></textarea></div>
+      <div><label>Description</label><textarea name="description" rows="2"></textarea></div>
+      <div><label>Comment (optional, visible to the assignee)</label><textarea name="comment" rows="2"></textarea></div>
+    </div>
+    <div class="form-row">
+      <div><label>Attach a file (optional)</label><input type="file" name="attachment"></div>
     </div>
     <button class="btn" type="submit" name="add_task">Add task</button>
   </form>
 </div>
-<?php endif; ?>
 
 <div class="card">
   <h3><?= $isAdmin ? 'All tasks — every department' : 'Your department\'s tasks' ?></h3>
@@ -137,8 +162,8 @@ $tasks = $pdo->query($sql)->fetchAll();
     <tr><th>Code</th><th>Title</th><th>Project</th><th>Assigned to</th><th>Priority</th><th>Status</th><th>Due</th><th>Reassign</th></tr>
     <?php foreach ($tasks as $t): ?>
       <tr>
-        <td><?= h($t['task_code']) ?></td>
-        <td><?= h($t['title']) ?></td>
+        <td><a href="/task_view.php?id=<?= (int)$t['id'] ?>"><?= h($t['task_code']) ?></a></td>
+        <td><a href="/task_view.php?id=<?= (int)$t['id'] ?>"><?= h($t['title']) ?></a></td>
         <td><?= h($t['project_name']) ?></td>
         <td><?= h($t['assignee_name'] ?? 'Unassigned') ?></td>
         <td><?= h(ucfirst($t['priority'])) ?></td>

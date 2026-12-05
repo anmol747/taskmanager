@@ -77,3 +77,37 @@ function is_lead($user) {
 function is_founder_or_hr($user) {
     return $user['role'] === 'admin';
 }
+
+// File extensions we never allow onto the server, since uploads/ is inside the web root.
+function blocked_upload_extensions() {
+    return ['php','phtml','php3','php4','php5','php7','pht','phar','cgi','pl','py','sh','exe','bat','cmd','dll','so','htaccess'];
+}
+
+// Saves an uploaded file (if any) against a task. Silently does nothing if no file
+// was chosen. Returns false on a real error (bad extension, move failure).
+function save_task_attachment($taskId, $fileField, $uploaderId) {
+    global $pdo;
+    if (empty($_FILES[$fileField]) || $_FILES[$fileField]['error'] === UPLOAD_ERR_NO_FILE) {
+        return true;
+    }
+    $file = $_FILES[$fileField];
+    if ($file['error'] !== UPLOAD_ERR_OK) {
+        return false;
+    }
+    $origName = $file['name'];
+    $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
+    if (in_array($ext, blocked_upload_extensions(), true)) {
+        return false;
+    }
+    $uploadDir = __DIR__ . '/../uploads/tasks';
+    if (!is_dir($uploadDir)) {
+        mkdir($uploadDir, 0755, true);
+    }
+    $storedName = bin2hex(random_bytes(16)) . ($ext ? '.' . $ext : '');
+    if (!move_uploaded_file($file['tmp_name'], $uploadDir . '/' . $storedName)) {
+        return false;
+    }
+    $stmt = $pdo->prepare('INSERT INTO attachments (task_id, original_name, stored_name, uploaded_by) VALUES (?,?,?,?)');
+    $stmt->execute([$taskId, $origName, $storedName, $uploaderId]);
+    return true;
+}

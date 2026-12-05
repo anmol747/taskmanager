@@ -48,7 +48,7 @@ function render_group($title, $rows) {
     echo '<div class="card"><h3>' . h($title) . '</h3><table><tr><th>Title</th><th>Project</th><th>Status</th><th>Due</th></tr>';
     if (!$rows) echo '<tr><td colspan="4">Nothing here.</td></tr>';
     foreach ($rows as $t) {
-        echo '<tr><td>' . h($t['title']) . '</td><td>' . h($t['project_name']) . '</td>';
+        echo '<tr><td><a href="/task_view.php?id=' . (int)$t['id'] . '">' . h($t['title']) . '</a></td><td>' . h($t['project_name']) . '</td>';
         echo '<td><form method="post" style="display:inline">';
         echo '<input type="hidden" name="task_id" value="' . (int)$t['id'] . '">';
         echo '<select name="status" onchange="this.form.submit()" class="badge badge-' . h(status_badge_class($t['status'])) . '" style="border:none;">';
