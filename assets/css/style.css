@@ -155,13 +155,14 @@ a:hover { text-decoration: underline; }
 .brand-logo { display: flex; align-items: center; gap: 10px; }
 .brand-logo img { width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0; }
 .sidebar a {
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
   text-align: center;
   color: #fff;
   padding: 14px 18px;
-  width: calc(100% - 28px);
+  width: calc(100% - 40px);
   margin: 8px auto;
   font-size: 15px;
   opacity: 0.9;
