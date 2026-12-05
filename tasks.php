@@ -40,13 +40,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_task'])) {
     $projectCode = $codeStmt->fetch()['code'] ?? 'GEN';
     $taskCode = $projectCode . '-' . (100 + $n);
 
-    $stmt = $pdo->prepare('INSERT INTO tasks (task_code, project_id, title, description, link_url, assignee_id, priority, task_type, due_date, created_by) VALUES (?,?,?,?,?,?,?,?,?,?)');
+    $description = sanitize_rich_text($_POST['description'] ?? '');
+
+    $stmt = $pdo->prepare('INSERT INTO tasks (task_code, project_id, title, description, assignee_id, priority, task_type, due_date, created_by) VALUES (?,?,?,?,?,?,?,?,?)');
     $stmt->execute([
         $taskCode,
         $projectId,
         trim($_POST['title']),
-        trim($_POST['description']),
-        trim($_POST['link_url']) ?: null,
+        $description,
         $newAssignee,
         $_POST['priority'],
         'other',
@@ -71,8 +72,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['reassign_task'])) {
     $old->execute([$taskId]);
     $oldRow = $old->fetch();
 
-    $stmt = $pdo->prepare('UPDATE tasks SET assignee_id = ? WHERE id = ?');
-    $stmt->execute([$newAssignee, $taskId]);
+    // Reassigning sends the task back to Pending, so it shows up as active again
+    // for whoever now holds it (e.g. sending it back for rework).
+    $stmt = $pdo->prepare('UPDATE tasks SET assignee_id = ?, status = ? WHERE id = ?');
+    $stmt->execute([$newAssignee, 'todo', $taskId]);
 
     $newName = $pdo->prepare('SELECT name FROM users WHERE id = ?');
     $newName->execute([$newAssignee]);
@@ -80,6 +83,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['reassign_task'])) {
 
     $log = $pdo->prepare('INSERT INTO activity_logs (task_id, user_id, action, old_value, new_value) VALUES (?,?,?,?,?)');
     $log->execute([$taskId, $u['id'], 'reassigned', $oldRow['old_name'] ?? 'Unassigned', $newNameVal]);
+
+    $note = trim($_POST['reassign_comment'] ?? '');
+    if ($note !== '') {
+        $cstmt = $pdo->prepare('INSERT INTO comments (task_id, user_id, body) VALUES (?,?,?)');
+        $cstmt->execute([$taskId, $u['id'], $note]);
+    }
 
     header('Location: ' . $_SERVER['HTTP_REFERER']);
     exit;
@@ -128,10 +137,19 @@ $tasks = $pdo->query($sql)->fetchAll();
       </div>
     </div>
     <label>Description &mdash; what to do</label>
-    <textarea name="description" rows="3" placeholder="Describe the task..."></textarea>
-    <div class="form-row" style="margin-top:-6px;">
-      <div><input type="url" name="link_url" placeholder="Add a link (optional)"></div>
-      <div><input type="file" name="attachment"></div>
+    <div class="rte">
+      <div class="rte-toolbar">
+        <button type="button" data-cmd="bold"><b>B</b></button>
+        <button type="button" data-cmd="italic"><i>I</i></button>
+        <button type="button" data-cmd="underline"><u>U</u></button>
+        <button type="button" data-cmd="insertUnorderedList">&bull; List</button>
+        <button type="button" data-cmd="insertOrderedList">1. List</button>
+      </div>
+      <div class="rte-editor" contenteditable="true" data-placeholder="Describe the task... paste a link here if needed"></div>
+      <input type="hidden" name="description">
+    </div>
+    <div class="form-row" style="margin-top:4px;">
+      <div><label>Attach a file (optional)</label><input type="file" name="attachment"></div>
     </div>
     <button class="btn" type="submit" name="add_task">Add task</button>
   </form>
@@ -154,13 +172,14 @@ $tasks = $pdo->query($sql)->fetchAll();
         <td><span class="badge badge-<?= h(status_badge_class($t['status'])) ?>"><?= h(status_label($t['status'])) ?></span></td>
         <td><?= $t['due_date'] ? h(date('d M, H:i', strtotime($t['due_date']))) : '—' ?></td>
         <td>
-          <form method="post" style="display:flex;gap:4px;">
+          <form method="post" style="display:flex;flex-direction:column;gap:4px;min-width:150px;">
             <input type="hidden" name="task_id" value="<?= (int)$t['id'] ?>">
             <select name="new_assignee_id" style="font-size:12px;">
               <?php foreach ($assignable as $usr): ?>
                 <option value="<?= (int)$usr['id'] ?>" <?= (int)$usr['id'] === (int)$t['assignee_id'] ? 'selected' : '' ?>><?= h($usr['name']) ?></option>
               <?php endforeach; ?>
             </select>
+            <input type="text" name="reassign_comment" placeholder="Note (e.g. why it's sent back)" style="font-size:12px;padding:4px 6px;margin:0;">
             <button class="btn" type="submit" name="reassign_task" style="padding:4px 10px;font-size:12px;">Go</button>
           </form>
         </td>

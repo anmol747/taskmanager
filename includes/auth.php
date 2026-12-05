@@ -78,6 +78,16 @@ function is_founder_or_hr($user) {
     return $user['role'] === 'admin';
 }
 
+// Keeps only a small set of formatting tags from the description rich-text editor
+// (bold/italic/underline/lists), and strips every attribute from what's left, so a
+// tampered form post can't smuggle in a script or an event handler.
+function sanitize_rich_text($html) {
+    $allowed = '<b><i><u><strong><em><ul><ol><li><br><p><div>';
+    $html = strip_tags($html ?? '', $allowed);
+    $html = preg_replace('/<([a-zA-Z0-9]+)[^>]*>/', '<$1>', $html);
+    return trim($html);
+}
+
 // File extensions we never allow onto the server, since uploads/ is inside the web root.
 function blocked_upload_extensions() {
     return ['php','phtml','php3','php4','php5','php7','pht','phar','cgi','pl','py','sh','exe','bat','cmd','dll','so','htaccess'];

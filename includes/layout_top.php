@@ -12,6 +12,7 @@ $u = current_user();
 <meta name="robots" content="noindex, nofollow, noarchive">
 <title><?= h($page_title ?? 'Task Manager') ?> · Task Manager</title>
 <link rel="stylesheet" href="/assets/css/style.css?v=<?= @filemtime(__DIR__ . '/../assets/css/style.css') ?: time() ?>">
+<script src="/assets/js/rte.js?v=<?= @filemtime(__DIR__ . '/../assets/js/rte.js') ?: time() ?>" defer></script>
 </head>
 <body>
 <input type="checkbox" id="nav-toggle" class="nav-toggle-checkbox">
