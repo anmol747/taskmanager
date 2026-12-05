@@ -5,23 +5,67 @@ require_role(['admin']);
 $error = '';
 $success = '';
 
+// Display label for a stored role + designation: admin shows as Founder unless
+// the designation says Hr/HR, manager shows as Team Lead, team shows as Executive.
+function role_label($role, $designation = '') {
+    if ($role === 'admin') {
+        return (stripos((string)$designation, 'hr') === 0) ? 'Hr' : 'Founder';
+    }
+    if ($role === 'manager') return 'Team Lead';
+    if ($role === 'team') return 'Executive';
+    return ucfirst($role);
+}
+
 $departments = $pdo->query('SELECT id, name FROM departments ORDER BY name')->fetchAll();
 $managers = $pdo->query("SELECT id, name, role FROM users WHERE role IN ('admin','manager') AND active = 1 ORDER BY name")->fetchAll();
+
+// The four role choices shown in the UI map onto the underlying role enum
+// (admin/manager/team) plus a designation convention:
+//   Founder / Hr   -> role=admin,   designation = whatever is typed (manual)
+//   Team Lead      -> role=manager, designation = "<Department> (Team Lead)" (auto)
+//   Executive      -> role=team,    designation = "<Department> Executive"   (auto)
+$role_choices = [
+    'founder'    => 'admin',
+    'hr'         => 'admin',
+    'team_lead'  => 'manager',
+    'executive'  => 'team',
+];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $name = trim($_POST['name'] ?? '');
     $email = trim($_POST['email'] ?? '');
     $password = $_POST['password'] ?? '';
-    $role = $_POST['role'] ?? 'team';
-    $designation = trim($_POST['designation'] ?? '');
+    $roleChoice = $_POST['role'] ?? 'executive';
     $department_id = $_POST['department_id'] !== '' ? (int) $_POST['department_id'] : null;
     $reports_to = $_POST['reports_to'] !== '' ? (int) $_POST['reports_to'] : null;
     $date_of_joining = $_POST['date_of_joining'] !== '' ? $_POST['date_of_joining'] : null;
-    $valid_roles = ['admin', 'manager', 'team', 'client', 'guest'];
+
+    $deptName = '';
+    if ($department_id) {
+        foreach ($departments as $d) {
+            if ((int)$d['id'] === $department_id) { $deptName = $d['name']; break; }
+        }
+    }
+
+    if (!isset($role_choices[$roleChoice])) {
+        $error = 'Invalid role.';
+        $role = 'team';
+        $designation = trim($_POST['designation'] ?? '');
+    } else {
+        $role = $role_choices[$roleChoice];
+        if ($roleChoice === 'team_lead') {
+            $designation = $deptName !== '' ? $deptName . ' (Team Lead)' : 'Team Lead';
+        } elseif ($roleChoice === 'executive') {
+            $designation = $deptName !== '' ? $deptName . ' Executive' : 'Executive';
+        } else {
+            // Founder / Hr keep whatever designation was typed in, unchanged.
+            $designation = trim($_POST['designation'] ?? '');
+        }
+    }
 
     if ($name === '' || $email === '' || $password === '') {
         $error = 'Name, email and password are all required.';
-    } elseif (!in_array($role, $valid_roles, true)) {
+    } elseif (!isset($role_choices[$roleChoice])) {
         $error = 'Invalid role.';
     } elseif (strlen($password) < 6) {
         $error = 'Password must be at least 6 characters.';
@@ -34,7 +78,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $hash = password_hash($password, PASSWORD_DEFAULT);
             $stmt = $pdo->prepare('INSERT INTO users (name, email, password_hash, role, designation, department_id, reports_to, date_of_joining, active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)');
             $stmt->execute([$name, $email, $hash, $role, $designation ?: null, $department_id, $reports_to, $date_of_joining]);
-            $success = "User \"$name\" added as " . ucfirst($role) . ".";
+            $roleLabels = ['founder' => 'Founder', 'hr' => 'Hr', 'team_lead' => 'Team Lead', 'executive' => 'Executive'];
+            $success = "User \"$name\" added as " . ($roleLabels[$roleChoice] ?? ucfirst($role)) . ".";
         }
     }
 }
@@ -89,23 +134,22 @@ require __DIR__ . '/includes/layout_top.php';
       </div>
       <div>
         <label>Role (controls access)</label>
-        <select name="role">
-          <option value="team">Team Member</option>
-          <option value="manager">Manager / Account Lead</option>
-          <option value="admin">Admin / Founder</option>
-          <option value="client">Client (external, view-only)</option>
-          <option value="guest">Guest / Freelancer</option>
+        <select name="role" id="role_select">
+          <option value="founder">Founder</option>
+          <option value="hr">Hr</option>
+          <option value="team_lead">Team Lead</option>
+          <option value="executive" selected>Executive</option>
         </select>
       </div>
     </div>
     <div class="form-row">
       <div>
         <label>Designation (job title)</label>
-        <input type="text" name="designation" placeholder="e.g. SEO Executive, Developer">
+        <input type="text" name="designation" id="designation_field" placeholder="e.g. SEO Executive, Developer">
       </div>
       <div>
         <label>Department</label>
-        <select name="department_id">
+        <select name="department_id" id="department_select">
           <option value="">— None —</option>
           <?php foreach ($departments as $d): ?>
             <option value="<?= (int)$d['id'] ?>"><?= h($d['name']) ?></option>
@@ -113,13 +157,42 @@ require __DIR__ . '/includes/layout_top.php';
         </select>
       </div>
     </div>
+    <script>
+      (function () {
+        var roleSel = document.getElementById('role_select');
+        var deptSel = document.getElementById('department_select');
+        var desigField = document.getElementById('designation_field');
+
+        function updateDesignation() {
+          var role = roleSel.value;
+          var deptName = deptSel.options[deptSel.selectedIndex].text;
+          if (deptSel.value === '') deptName = '';
+
+          if (role === 'team_lead' || role === 'executive') {
+            desigField.readOnly = true;
+            if (role === 'team_lead') {
+              desigField.value = deptName ? deptName + ' (Team Lead)' : 'Team Lead';
+            } else {
+              desigField.value = deptName ? deptName + ' Executive' : 'Executive';
+            }
+          } else {
+            // Founder / Hr: designation stays manual.
+            desigField.readOnly = false;
+          }
+        }
+
+        roleSel.addEventListener('change', updateDesignation);
+        deptSel.addEventListener('change', updateDesignation);
+        updateDesignation();
+      })();
+    </script>
     <div class="form-row">
       <div>
         <label>Reports To</label>
         <select name="reports_to">
           <option value="">— None —</option>
           <?php foreach ($managers as $m): ?>
-            <option value="<?= (int)$m['id'] ?>"><?= h($m['name']) ?> (<?= h(ucfirst($m['role'])) ?>)</option>
+            <option value="<?= (int)$m['id'] ?>"><?= h($m['name']) ?> (<?= h(role_label($m['role'])) ?>)</option>
           <?php endforeach; ?>
         </select>
       </div>
@@ -139,7 +212,7 @@ require __DIR__ . '/includes/layout_top.php';
     <?php foreach ($users as $u2): ?>
     <tr>
       <td><?= h($u2['name']) ?><br><span style="color:var(--charcoal);font-size:12px;"><?= h($u2['email']) ?></span></td>
-      <td><span class="badge badge-todo"><?= h(ucfirst($u2['role'])) ?></span></td>
+      <td><span class="badge badge-todo"><?= h(role_label($u2['role'], $u2['designation'])) ?></span></td>
       <td><?= h($u2['designation'] ?: '—') ?></td>
       <td><?= h($u2['department_name'] ?: '—') ?></td>
       <td><?= h($u2['manager_name'] ?: '—') ?></td>
