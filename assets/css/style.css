@@ -294,6 +294,8 @@ th { color: var(--charcoal); font-weight: bold; background: var(--blush); }
   border-radius: 6px;
   cursor: pointer;
   font-size: 14px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .btn:hover { background: var(--deep-maroon); }
 

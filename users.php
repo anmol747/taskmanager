@@ -304,7 +304,7 @@ require __DIR__ . '/includes/layout_top.php';
       <td><?= h($u2['manager_name'] ?: '—') ?></td>
       <td><?= $u2['date_of_joining'] ? h(date('d M Y', strtotime($u2['date_of_joining']))) : '—' ?></td>
       <td><?= $u2['active'] ? '<span class="badge badge-approved">Active</span>' : '<span class="badge badge-changes_requested">Disabled</span>' ?></td>
-      <td style="display:flex;flex-direction:column;gap:4px;min-width:150px;">
+      <td style="display:flex;flex-direction:column;gap:4px;min-width:190px;">
         <?php if ((int)$u2['id'] !== (int)current_user()['id']): ?>
           <a href="?toggle=<?= (int)$u2['id'] ?>" onclick="return confirm('<?= $u2['active'] ? 'Disable' : 'Enable' ?> this user?')"><?= $u2['active'] ? 'Disable' : 'Enable' ?></a>
         <?php else: ?>
@@ -312,7 +312,7 @@ require __DIR__ . '/includes/layout_top.php';
         <?php endif; ?>
         <form method="post" style="display:flex;gap:4px;" onsubmit="return confirm('Set a new password for <?= h(addslashes($u2['name'])) ?>?');">
           <input type="hidden" name="reset_user_id" value="<?= (int)$u2['id'] ?>">
-          <input type="password" name="new_password" placeholder="New password" minlength="6" required style="font-size:12px;padding:4px 6px;margin:0;width:110px;">
+          <input type="password" name="new_password" placeholder="New password" minlength="6" required style="font-size:12px;padding:4px 6px;margin:0;flex:1;min-width:0;">
           <button class="btn" type="submit" name="reset_password" style="padding:4px 8px;font-size:12px;">Reset</button>
         </form>
         <?php
