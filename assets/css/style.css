@@ -82,8 +82,6 @@ a:hover { text-decoration: underline; }
   box-shadow: 0 8px 24px rgba(0,0,0,0.35);
 }
 .login-logo-text {
-  width: 100%;
-  height: 100%;
   border-radius: 50%;
   background: var(--warm-white);
   color: var(--deep-maroon);
@@ -91,6 +89,9 @@ a:hover { text-decoration: underline; }
   font-size: 20px;
   letter-spacing: 0.5px;
   box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .login-tagline {
   color: rgba(255,255,255,0.8);
