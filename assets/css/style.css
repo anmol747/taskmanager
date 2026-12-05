@@ -161,7 +161,8 @@ a:hover { text-decoration: underline; }
   text-align: center;
   color: #fff;
   padding: 14px 18px;
-  margin: 8px 14px;
+  width: calc(100% - 28px);
+  margin: 8px auto;
   font-size: 15px;
   opacity: 0.9;
   border-radius: 14px;
