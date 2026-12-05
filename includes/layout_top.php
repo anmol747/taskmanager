@@ -18,7 +18,7 @@ $u = current_user();
 <div class="app-shell">
   <div class="sidebar">
     <div class="brand">
-      <span>Task Manager</span>
+      <span class="brand-logo"><img src="/assets/images/logo.png" alt="Oddtusk"> Task Manager</span>
       <label for="nav-toggle" class="nav-toggle-btn nav-toggle-close" aria-label="Close menu">&times;</label>
     </div>
     <a href="/dashboard.php" class="<?= ($active ?? '') === 'dashboard' ? 'active' : '' ?>">Home</a>

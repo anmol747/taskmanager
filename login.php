@@ -29,7 +29,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <body>
 <div class="login-wrap">
   <div class="login-card">
-    <div class="login-logo">OT</div>
+    <div class="login-logo"><img src="/assets/images/logo.png" alt="Oddtusk"></div>
     <p class="login-tagline">Oddtusk &middot; Internal Task Manager</p>
     <div class="login-box">
       <h1>Log in</h1>
