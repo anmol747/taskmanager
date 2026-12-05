@@ -190,4 +190,56 @@ $tasks = $pdo->query($sql)->fetchAll();
   </table>
 </div>
 
+<?php
+// Completed tasks, tracked by the date they were actually marked Complete
+// (not due date) - scoped the same way the list above is: everything for
+// Founder/Hr, just this department for a Team Lead.
+$completedRange = $_GET['completed_range'] ?? '30';
+$allowedRanges = ['7', '30', '90', 'all'];
+if (!in_array($completedRange, $allowedRanges, true)) $completedRange = '30';
+
+$completedSql = "SELECT t.id, t.title, p.name AS project_name, usr.name AS assignee_name,
+    (SELECT MAX(al.created_at) FROM activity_logs al WHERE al.task_id = t.id AND al.action = 'status_changed' AND al.new_value = 'done') AS completed_at
+  FROM tasks t
+  JOIN projects p ON p.id = t.project_id
+  LEFT JOIN users usr ON usr.id = t.assignee_id
+  WHERE t.status = 'done'";
+if (!$isAdmin) {
+    $completedSql .= ' AND usr.department_id = ' . (int)$u['department_id'];
+}
+$completedSql .= " HAVING completed_at IS NOT NULL";
+if ($completedRange !== 'all') {
+    $completedSql .= ' AND completed_at >= DATE_SUB(NOW(), INTERVAL ' . (int)$completedRange . ' DAY)';
+}
+$completedSql .= ' ORDER BY completed_at DESC';
+$completedTasks = $pdo->query($completedSql)->fetchAll();
+
+$rangeLabels = ['7' => 'Last 7 days', '30' => 'Last 30 days', '90' => 'Last 90 days', 'all' => 'All time'];
+?>
+<div class="card">
+  <h3 style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+    <span>Completed</span>
+    <form method="get" style="margin:0;">
+      <?php if ($filterProject): ?><input type="hidden" name="project_id" value="<?= (int)$filterProject ?>"><?php endif; ?>
+      <select name="completed_range" onchange="this.form.submit()" style="font-size:13px;">
+        <?php foreach ($rangeLabels as $value => $label): ?>
+          <option value="<?= h($value) ?>" <?= $completedRange === $value ? 'selected' : '' ?>><?= h($label) ?></option>
+        <?php endforeach; ?>
+      </select>
+    </form>
+  </h3>
+  <table>
+    <tr><th>Title</th><th>Project</th><th>Assigned to</th><th>Completed on</th></tr>
+    <?php if (!$completedTasks): ?><tr><td colspan="4">Nothing completed in this range.</td></tr><?php endif; ?>
+    <?php foreach ($completedTasks as $t): ?>
+      <tr>
+        <td><a href="/task_view.php?id=<?= (int)$t['id'] ?>"><?= h($t['title']) ?></a></td>
+        <td><?= h($t['project_name']) ?></td>
+        <td><?= h($t['assignee_name'] ?? '—') ?></td>
+        <td><?= h(date('d M Y, H:i', strtotime($t['completed_at']))) ?></td>
+      </tr>
+    <?php endforeach; ?>
+  </table>
+</div>
+
 <?php require_once __DIR__ . '/includes/layout_bottom.php'; ?>
