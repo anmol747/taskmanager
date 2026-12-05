@@ -61,24 +61,20 @@ if (is_founder_or_hr($u)) {
 }
 ?>
 
-<div class="card">
-  <div class="stat-row">
-    <div class="stat-box"><strong><?= $projectCount ?></strong><small>Active projects</small></div>
-    <div class="stat-box"><strong><?= $overdueCount ?></strong><small>Overdue tasks</small></div>
-    <div class="stat-box"><strong><?= $myStatusCounts['Pending'] ?></strong><small>Active</small></div>
-    <div class="stat-box"><strong><?= $myStatusCounts['Processing'] ?></strong><small>Processing</small></div>
-    <div class="stat-box"><strong><?= $myStatusCounts['Complete'] ?></strong><small>Complete</small></div>
-  </div>
+<div class="stat-row">
+  <div class="stat-box"><strong><?= $projectCount ?></strong><small>Active projects</small></div>
+  <div class="stat-box"><strong><?= $overdueCount ?></strong><small>Overdue tasks</small></div>
+  <div class="stat-box"><strong><?= $myStatusCounts['Pending'] ?></strong><small>Active</small></div>
+  <div class="stat-box"><strong><?= $myStatusCounts['Processing'] ?></strong><small>Processing</small></div>
+  <div class="stat-box"><strong><?= $myStatusCounts['Complete'] ?></strong><small>Complete</small></div>
 </div>
 
 <?php if (is_founder_or_hr($u)): ?>
-<div class="card">
-  <div class="stat-row">
-    <div class="stat-box"><strong><?= $memberCount ?></strong><small>Active team members</small></div>
-    <div class="stat-box"><strong><?= $statusCounts['Pending'] ?></strong><small>Pending company-wide</small></div>
-    <div class="stat-box"><strong><?= $statusCounts['Processing'] ?></strong><small>Processing company-wide</small></div>
-    <div class="stat-box"><strong><?= $statusCounts['Complete'] ?></strong><small>Complete company-wide</small></div>
-  </div>
+<div class="stat-row">
+  <div class="stat-box"><strong><?= $memberCount ?></strong><small>Active team members</small></div>
+  <div class="stat-box"><strong><?= $statusCounts['Pending'] ?></strong><small>Pending company-wide</small></div>
+  <div class="stat-box"><strong><?= $statusCounts['Processing'] ?></strong><small>Processing company-wide</small></div>
+  <div class="stat-box"><strong><?= $statusCounts['Complete'] ?></strong><small>Complete company-wide</small></div>
 </div>
 
 <div class="card">
