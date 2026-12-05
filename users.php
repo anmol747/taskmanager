@@ -107,6 +107,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['reset_password'])) {
     }
 }
 
+// Edit an existing user's role/department/designation/reports-to
+// (Founder/Hr only — this whole page already requires admin).
+$editSuccess = '';
+$editError = '';
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['edit_user'])) {
+    $editId = (int) $_POST['edit_user_id'];
+    $roleChoice = $_POST['edit_role'] ?? 'executive';
+    $department_id = ($_POST['edit_department_id'] ?? '') !== '' ? (int) $_POST['edit_department_id'] : null;
+    $reports_to = ($_POST['edit_reports_to'] ?? '') !== '' ? (int) $_POST['edit_reports_to'] : null;
+    $designation = trim($_POST['edit_designation'] ?? '');
+
+    if (!isset($role_choices[$roleChoice])) {
+        $editError = 'Invalid role.';
+    } elseif ($reports_to === $editId) {
+        $editError = 'A user cannot report to themselves.';
+    } else {
+        $role = $role_choices[$roleChoice];
+        $nameStmt = $pdo->prepare('SELECT name FROM users WHERE id = ?');
+        $nameStmt->execute([$editId]);
+        $target = $nameStmt->fetch();
+        if (!$target) {
+            $editError = 'User not found.';
+        } else {
+            $stmt = $pdo->prepare('UPDATE users SET role = ?, designation = ?, department_id = ?, reports_to = ? WHERE id = ?');
+            $stmt->execute([$role, $designation ?: null, $department_id, $reports_to, $editId]);
+            $editSuccess = "Updated \"{$target['name']}\".";
+        }
+    }
+}
+
 // Toggle active/inactive
 if (isset($_GET['toggle'])) {
     $id = (int) $_GET['toggle'];
@@ -120,6 +150,7 @@ if (isset($_GET['toggle'])) {
 
 $users = $pdo->query('
     SELECT u.id, u.name, u.email, u.role, u.designation, u.active, u.date_of_joining, u.created_at,
+           u.department_id, u.reports_to,
            d.name AS department_name, m.name AS manager_name
     FROM users u
     LEFT JOIN departments d ON d.id = u.department_id
@@ -257,6 +288,8 @@ require __DIR__ . '/includes/layout_top.php';
   <h3 style="margin-top:0;">All Team Members</h3>
   <?php if ($resetError): ?><div class="error"><?= h($resetError) ?></div><?php endif; ?>
   <?php if ($resetSuccess): ?><div class="success"><?= h($resetSuccess) ?></div><?php endif; ?>
+  <?php if ($editError): ?><div class="error"><?= h($editError) ?></div><?php endif; ?>
+  <?php if ($editSuccess): ?><div class="success"><?= h($editSuccess) ?></div><?php endif; ?>
   <table>
     <tr><th>Name</th><th>Role</th><th>Designation</th><th>Department</th><th>Reports To</th><th>Joined</th><th>Status</th><th></th></tr>
     <?php foreach ($users as $u2): ?>
@@ -279,6 +312,41 @@ require __DIR__ . '/includes/layout_top.php';
           <input type="password" name="new_password" placeholder="New password" minlength="6" required style="font-size:12px;padding:4px 6px;margin:0;width:110px;">
           <button class="btn" type="submit" name="reset_password" style="padding:4px 8px;font-size:12px;">Reset</button>
         </form>
+        <details>
+          <summary style="cursor:pointer;color:var(--maroon);font-size:12px;">Edit role / designation</summary>
+          <form method="post" style="margin-top:8px;display:flex;flex-direction:column;gap:6px;min-width:220px;">
+            <input type="hidden" name="edit_user_id" value="<?= (int)$u2['id'] ?>">
+            <label style="font-size:11px;margin:0;">Role</label>
+            <select name="edit_role" style="font-size:12px;padding:4px;margin:0;">
+              <?php
+                $curChoice = 'executive';
+                if ($u2['role'] === 'admin') { $curChoice = (stripos((string)$u2['designation'], 'hr') === 0) ? 'hr' : 'founder'; }
+                elseif ($u2['role'] === 'manager') { $curChoice = 'team_lead'; }
+                elseif ($u2['role'] === 'team') { $curChoice = 'executive'; }
+              ?>
+              <?php foreach (['founder' => 'Founder', 'hr' => 'Hr', 'team_lead' => 'Team Lead', 'executive' => 'Executive'] as $val => $label): ?>
+                <option value="<?= $val ?>" <?= $curChoice === $val ? 'selected' : '' ?>><?= $label ?></option>
+              <?php endforeach; ?>
+            </select>
+            <label style="font-size:11px;margin:0;">Designation</label>
+            <input type="text" name="edit_designation" value="<?= h($u2['designation'] ?? '') ?>" style="font-size:12px;padding:4px;margin:0;">
+            <label style="font-size:11px;margin:0;">Department</label>
+            <select name="edit_department_id" style="font-size:12px;padding:4px;margin:0;">
+              <option value="">— None —</option>
+              <?php foreach ($departments as $d): ?>
+                <option value="<?= (int)$d['id'] ?>" <?= (isset($u2['department_id']) ? (int)$u2['department_id'] : null) === (int)$d['id'] ? 'selected' : '' ?>><?= h($d['name']) ?></option>
+              <?php endforeach; ?>
+            </select>
+            <label style="font-size:11px;margin:0;">Reports To</label>
+            <select name="edit_reports_to" style="font-size:12px;padding:4px;margin:0;">
+              <option value="">— None —</option>
+              <?php foreach ($managers as $m): if ((int)$m['id'] === (int)$u2['id']) continue; ?>
+                <option value="<?= (int)$m['id'] ?>" <?= (int)($u2['reports_to'] ?? 0) === (int)$m['id'] ? 'selected' : '' ?>><?= h($m['name']) ?> (<?= h(role_label($m['role'], $m['designation'])) ?>)</option>
+              <?php endforeach; ?>
+            </select>
+            <button class="btn" type="submit" name="edit_user" style="padding:4px 8px;font-size:12px;" onclick="return confirm('Update <?= h(addslashes($u2['name'])) ?>\'s role/designation?');">Save</button>
+          </form>
+        </details>
       </td>
     </tr>
     <?php endforeach; ?>
