@@ -2,6 +2,34 @@
 session_start();
 require_once __DIR__ . '/../config/db.php';
 
+// Self-healing: create the notifications table the first time it's needed,
+// so this feature doesn't require a manual schema.sql re-import on the live DB.
+function ensure_notifications_table() {
+    global $pdo;
+    $pdo->exec("CREATE TABLE IF NOT EXISTS notifications (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NOT NULL,
+        task_id INT DEFAULT NULL,
+        actor_id INT DEFAULT NULL,
+        message VARCHAR(255) NOT NULL,
+        is_read TINYINT(1) NOT NULL DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        INDEX (user_id, is_read)
+    )");
+}
+
+// Queues an in-app popup notification for a user. Never notifies someone about
+// their own action, and silently no-ops if the recipient is unknown.
+function notify_user($userId, $taskId, $message, $actorId = null) {
+    global $pdo;
+    if (!$userId || (int)$userId === (int)$actorId) {
+        return;
+    }
+    ensure_notifications_table();
+    $stmt = $pdo->prepare('INSERT INTO notifications (user_id, task_id, actor_id, message) VALUES (?,?,?,?)');
+    $stmt->execute([$userId, $taskId, $actorId, $message]);
+}
+
 function current_user() {
     return $_SESSION['user'] ?? null;
 }

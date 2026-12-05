@@ -11,7 +11,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_status'])) {
     $allowed = array_keys(simple_status_options());
 
     // Only the person currently holding the task can change its status (admins can override).
-    $check = $pdo->prepare('SELECT assignee_id FROM tasks WHERE id = ?');
+    $check = $pdo->prepare('SELECT assignee_id, created_by, title FROM tasks WHERE id = ?');
     $check->execute([$taskId]);
     $row = $check->fetch();
     $isHolder = $row && (int)$row['assignee_id'] === (int)$u['id'];
@@ -21,6 +21,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_status'])) {
         $stmt->execute([$newStatus, $taskId]);
         $log = $pdo->prepare('INSERT INTO activity_logs (task_id, user_id, action, new_value) VALUES (?,?,?,?)');
         $log->execute([$taskId, $u['id'], 'status_changed', $newStatus]);
+
+        if ($newStatus === 'done' && $row) {
+            notify_user($row['created_by'], $taskId, $u['name'] . ' marked "' . $row['title'] . '" as Complete.', $u['id']);
+        }
     }
     header('Location: /my_tasks.php');
     exit;

@@ -35,10 +35,26 @@ if (!$canAccess) {
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_comment'])) {
     $body = trim($_POST['body'] ?? '');
     if ($body !== '') {
+        // Notify everyone else already involved in this task: the assignee, the
+        // person who created/assigned it, and anyone who has commented before —
+        // except the person posting this comment.
+        $recipients = [$task['assignee_id'], $task['created_by']];
+        $priorCommenters = $pdo->prepare('SELECT DISTINCT user_id FROM comments WHERE task_id = ?');
+        $priorCommenters->execute([$taskId]);
+        foreach ($priorCommenters->fetchAll(PDO::FETCH_COLUMN) as $cid) {
+            $recipients[] = $cid;
+        }
+        $recipients = array_unique(array_filter($recipients));
+
         $stmt = $pdo->prepare('INSERT INTO comments (task_id, user_id, body) VALUES (?,?,?)');
         $stmt->execute([$taskId, $u['id'], $body]);
         $log = $pdo->prepare('INSERT INTO activity_logs (task_id, user_id, action) VALUES (?,?,?)');
         $log->execute([$taskId, $u['id'], 'commented']);
+
+        $msg = $u['name'] . ' commented on "' . $task['title'] . '".';
+        foreach ($recipients as $rid) {
+            notify_user($rid, $taskId, $msg, $u['id']);
+        }
     }
     header('Location: /task_view.php?id=' . $taskId);
     exit;

@@ -17,6 +17,7 @@ $u = current_user();
 <script src="/assets/js/shell-animate.js?v=<?= @filemtime(__DIR__ . '/../assets/js/shell-animate.js') ?: time() ?>" defer></script>
 </head>
 <body>
+<div id="toast-container" aria-live="polite"></div>
 <input type="checkbox" id="nav-toggle" class="nav-toggle-checkbox">
 <div class="app-shell">
   <div class="sidebar">
