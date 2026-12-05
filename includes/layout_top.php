@@ -32,6 +32,7 @@ $u = current_user();
     <a href="/users.php" class="<?= ($active ?? '') === 'users' ? 'active' : '' ?>">Team Members</a>
     <a href="/departments.php" class="<?= ($active ?? '') === 'departments' ? 'active' : '' ?>">Departments</a>
     <?php endif; ?>
+    <a href="/account.php" class="<?= ($active ?? '') === 'account' ? 'active' : '' ?>">Change Password</a>
   </div>
   <label for="nav-toggle" class="nav-toggle-overlay"></label>
   <div class="main">
