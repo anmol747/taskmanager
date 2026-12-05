@@ -8,7 +8,7 @@ $taskId = (int)($_GET['id'] ?? 0);
 
 $stmt = $pdo->prepare('SELECT t.*, p.name AS project_name, p.code AS project_code,
     usr.name AS assignee_name, usr.department_id AS assignee_dept,
-    creator.name AS creator_name
+    creator.name AS creator_name, creator.designation AS creator_designation
   FROM tasks t
   JOIN projects p ON p.id = t.project_id
   LEFT JOIN users usr ON usr.id = t.assignee_id
@@ -68,9 +68,25 @@ $attachments = $attachments->fetchAll();
     Status: <span class="badge badge-<?= h(status_badge_class($task['status'])) ?>"><?= h(status_label($task['status'])) ?></span> &nbsp;|&nbsp;
     Due: <?= $task['due_date'] ? h(date('d M, H:i', strtotime($task['due_date']))) : '&mdash;' ?>
   </p>
+  <p style="background:var(--blush);color:var(--deep-maroon);display:inline-block;padding:4px 12px;border-radius:6px;font-size:13px;font-weight:bold;margin:0 0 12px;">
+    Assigned by <?= h($task['creator_name'] ?? 'Unknown') ?><?= $task['creator_designation'] ? ' (' . h($task['creator_designation']) . ')' : '' ?>
+  </p>
   <?php if ($task['description']): ?><div class="rte-display"><?= $task['description'] ?></div><?php endif; ?>
   <?php if (!empty($task['link_url'])): ?><p>Link: <a href="<?= h($task['link_url']) ?>" target="_blank" rel="noopener noreferrer"><?= h($task['link_url']) ?></a></p><?php endif; ?>
-  <p style="color:#999;font-size:12px;">Created by <?= h($task['creator_name'] ?? 'Unknown') ?></p>
+
+  <?php if ($attachments): ?>
+  <div style="margin-top:14px;">
+    <strong style="font-size:13px;">Files attached:</strong>
+    <ul style="margin:6px 0 0;padding-left:18px;">
+      <?php foreach ($attachments as $a): ?>
+        <li style="font-size:13px;">
+          <a href="/uploads/tasks/<?= h($a['stored_name']) ?>" download="<?= h($a['original_name']) ?>">&#128206; <?= h($a['original_name']) ?></a>
+          <span style="color:#999;"> &ndash; uploaded by <?= h($a['uploader_name'] ?? 'Unknown') ?></span>
+        </li>
+      <?php endforeach; ?>
+    </ul>
+  </div>
+  <?php endif; ?>
 </div>
 
 <div class="card">

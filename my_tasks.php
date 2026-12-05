@@ -26,8 +26,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_status'])) {
     exit;
 }
 
-$stmt = $pdo->prepare('SELECT t.*, p.name AS project_name
-  FROM tasks t JOIN projects p ON p.id = t.project_id
+$stmt = $pdo->prepare('SELECT t.*, p.name AS project_name, creator.name AS creator_name,
+    (SELECT COUNT(*) FROM attachments a WHERE a.task_id = t.id) AS attachment_count
+  FROM tasks t
+  JOIN projects p ON p.id = t.project_id
+  LEFT JOIN users creator ON creator.id = t.created_by
   WHERE t.assignee_id = ? ORDER BY t.due_date IS NULL, t.due_date ASC');
 $stmt->execute([$u['id']]);
 $tasks = $stmt->fetchAll();
@@ -45,10 +48,12 @@ foreach ($tasks as $t) {
 
 function render_group($title, $rows) {
     $options = simple_status_options();
-    echo '<div class="card"><h3>' . h($title) . '</h3><table><tr><th>Title</th><th>Project</th><th>Status</th><th>Due</th></tr>';
-    if (!$rows) echo '<tr><td colspan="4">Nothing here.</td></tr>';
+    echo '<div class="card"><h3>' . h($title) . '</h3><table><tr><th>Title</th><th>Assigned by</th><th>Project</th><th>Status</th><th>Due</th></tr>';
+    if (!$rows) echo '<tr><td colspan="5">Nothing here.</td></tr>';
     foreach ($rows as $t) {
-        echo '<tr><td><a href="/task_view.php?id=' . (int)$t['id'] . '">' . h($t['title']) . '</a></td><td>' . h($t['project_name']) . '</td>';
+        $fileNote = $t['attachment_count'] > 0 ? ' <span title="File attached">&#128206;</span>' : '';
+        echo '<tr><td><a href="/task_view.php?id=' . (int)$t['id'] . '">' . h($t['title']) . '</a>' . $fileNote . '</td>';
+        echo '<td>' . h($t['creator_name'] ?? '—') . '</td><td>' . h($t['project_name']) . '</td>';
         echo '<td><form method="post" style="display:inline">';
         echo '<input type="hidden" name="task_id" value="' . (int)$t['id'] . '">';
         echo '<select name="status" onchange="this.form.submit()" class="badge badge-' . h(status_badge_class($t['status'])) . '" style="border:none;">';
