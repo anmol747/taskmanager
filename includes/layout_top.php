@@ -39,5 +39,14 @@ $u = current_user();
         <label for="nav-toggle" class="nav-toggle-btn" aria-label="Open menu">&#9776;</label>
         <h2><?= h($page_title ?? '') ?></h2>
       </div>
-      <div class="topbar-user"><?= h($u['name']) ?> (<?= h(ucfirst($u['role'])) ?>) · <a href="/logout.php">Log out</a></div>
+      <div class="topbar-user">
+        <div class="user-chip">
+          <span class="user-avatar"><?= h(strtoupper(substr($u['name'], 0, 1))) ?></span>
+          <div class="user-info">
+            <span class="user-name"><?= h($u['name']) ?></span>
+            <span class="user-role"><?= h(ucfirst($u['role'])) ?></span>
+          </div>
+        </div>
+        <a href="/logout.php" class="btn-logout">Log out</a>
+      </div>
     </div>
