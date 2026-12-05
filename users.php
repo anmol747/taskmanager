@@ -113,12 +113,15 @@ $editSuccess = '';
 $editError = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['edit_user'])) {
     $editId = (int) $_POST['edit_user_id'];
+    $name = trim($_POST['edit_name'] ?? '');
     $roleChoice = $_POST['edit_role'] ?? 'executive';
     $department_id = ($_POST['edit_department_id'] ?? '') !== '' ? (int) $_POST['edit_department_id'] : null;
     $reports_to = ($_POST['edit_reports_to'] ?? '') !== '' ? (int) $_POST['edit_reports_to'] : null;
     $designation = trim($_POST['edit_designation'] ?? '');
 
-    if (!isset($role_choices[$roleChoice])) {
+    if ($name === '') {
+        $editError = 'Name cannot be blank.';
+    } elseif (!isset($role_choices[$roleChoice])) {
         $editError = 'Invalid role.';
     } elseif ($reports_to === $editId) {
         $editError = 'A user cannot report to themselves.';
@@ -130,9 +133,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['edit_user'])) {
         if (!$target) {
             $editError = 'User not found.';
         } else {
-            $stmt = $pdo->prepare('UPDATE users SET role = ?, designation = ?, department_id = ?, reports_to = ? WHERE id = ?');
-            $stmt->execute([$role, $designation ?: null, $department_id, $reports_to, $editId]);
-            $editSuccess = "Updated \"{$target['name']}\".";
+            $stmt = $pdo->prepare('UPDATE users SET name = ?, role = ?, designation = ?, department_id = ?, reports_to = ? WHERE id = ?');
+            $stmt->execute([$name, $role, $designation ?: null, $department_id, $reports_to, $editId]);
+            $editSuccess = "Updated \"{$name}\".";
         }
     }
 }
@@ -316,6 +319,8 @@ require __DIR__ . '/includes/layout_top.php';
           <summary style="cursor:pointer;color:var(--maroon);font-size:12px;">Edit role / designation</summary>
           <form method="post" style="margin-top:8px;display:flex;flex-direction:column;gap:6px;min-width:220px;">
             <input type="hidden" name="edit_user_id" value="<?= (int)$u2['id'] ?>">
+            <label style="font-size:11px;margin:0;">Name</label>
+            <input type="text" name="edit_name" value="<?= h($u2['name']) ?>" required style="font-size:12px;padding:4px;margin:0;">
             <label style="font-size:11px;margin:0;">Role</label>
             <select name="edit_role" style="font-size:12px;padding:4px;margin:0;">
               <?php
