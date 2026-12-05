@@ -28,6 +28,17 @@ $myTasksStmt = $pdo->prepare('SELECT t.*, p.name AS project_name
 $myTasksStmt->execute([$u['id']]);
 $myTasks = $myTasksStmt->fetchAll();
 
+// Every account's own task counts: a task assigned to you counts as Active
+// (Pending) until you move it to Processing, then Complete once done -
+// scoped to this account only, not company-wide.
+$myStatusCounts = ['Pending' => 0, 'Processing' => 0, 'Complete' => 0];
+$myStatusStmt = $pdo->prepare('SELECT status, COUNT(*) c FROM tasks WHERE assignee_id = ? GROUP BY status');
+$myStatusStmt->execute([$u['id']]);
+foreach ($myStatusStmt->fetchAll() as $row) {
+    $label = status_label($row['status']);
+    $myStatusCounts[$label] = ($myStatusCounts[$label] ?? 0) + (int)$row['c'];
+}
+
 if (is_founder_or_hr($u)) {
     $memberCount = $pdo->query('SELECT COUNT(*) c FROM users WHERE active = 1')->fetch()['c'];
 
@@ -54,6 +65,15 @@ if (is_founder_or_hr($u)) {
   <div style="display:flex;gap:20px;">
     <div><strong style="font-size:22px;color:var(--maroon)"><?= $projectCount ?></strong><br><small>Active projects</small></div>
     <div><strong style="font-size:22px;color:var(--maroon)"><?= $overdueCount ?></strong><br><small>Overdue tasks</small></div>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Your tasks</h3>
+  <div style="display:flex;gap:20px;flex-wrap:wrap;">
+    <div><strong style="font-size:22px;color:var(--maroon)"><?= $myStatusCounts['Pending'] ?></strong><br><small>Active</small></div>
+    <div><strong style="font-size:22px;color:var(--maroon)"><?= $myStatusCounts['Processing'] ?></strong><br><small>Processing</small></div>
+    <div><strong style="font-size:22px;color:var(--maroon)"><?= $myStatusCounts['Complete'] ?></strong><br><small>Complete</small></div>
   </div>
 </div>
 
