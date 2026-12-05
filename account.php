@@ -30,7 +30,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['change_password'])) {
 }
 ?>
 
-<div class="card" style="max-width:420px;">
+<div class="card" style="max-width:420px;margin-left:auto;margin-right:auto;">
   <h3 style="margin-top:0;">Change Password</h3>
   <?php if ($error): ?><div class="error"><?= h($error) ?></div><?php endif; ?>
   <?php if ($success): ?><div class="success"><?= h($success) ?></div><?php endif; ?>
