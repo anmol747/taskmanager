@@ -31,10 +31,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['change_password'])) {
 ?>
 
 <div class="account-page">
-  <div class="account-blob account-blob-1"></div>
-  <div class="account-blob account-blob-2"></div>
-  <div class="account-blob account-blob-3"></div>
-
   <div class="card account-card" style="max-width:420px;text-align:center;">
     <h3 style="margin-top:0;">Change Password</h3>
     <?php if ($error): ?><div class="error"><?= h($error) ?></div><?php endif; ?>

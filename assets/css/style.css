@@ -188,6 +188,8 @@ a:hover { text-decoration: underline; }
   background: var(--warm-white);
   border-radius: 18px;
   box-shadow: 0 10px 30px rgba(0,0,0,0.12);
+  position: relative;
+  z-index: 0;
 }
 .topbar {
   display: flex;
@@ -371,49 +373,51 @@ label { font-size: 13px; color: var(--charcoal); display: block; margin-bottom: 
   .form-row { flex-direction: column; gap: 0; }
 }
 
-/* Change Password page: fully centered card over a soft "watery" blurred
-   background. The blur/gradient lives behind the card only — the card
-   itself stays solid and crisp. */
+/* Soft "watery" blurred background blobs, shown behind the content on
+   every page (added once in the .main shell). They sit behind all page
+   content (negative z-index inside .main's own stacking context) and
+   never affect readability of cards/tables/forms on top of them. */
+.page-blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(60px);
+  opacity: 0.5;
+  pointer-events: none;
+  z-index: -1;
+  animation: page-blob-float 16s ease-in-out infinite;
+}
+.page-blob-1 {
+  width: 320px; height: 320px;
+  top: -60px; left: -60px;
+  background: radial-gradient(circle at 30% 30%, var(--maroon), transparent 70%);
+  animation-delay: 0s;
+}
+.page-blob-2 {
+  width: 360px; height: 360px;
+  bottom: -100px; right: -80px;
+  background: radial-gradient(circle at 60% 60%, var(--blush), transparent 70%);
+  animation-delay: 3s;
+}
+.page-blob-3 {
+  width: 260px; height: 260px;
+  top: 40%; left: 60%;
+  background: radial-gradient(circle at 50% 50%, var(--deep-maroon), transparent 70%);
+  animation-delay: 6s;
+}
+@keyframes page-blob-float {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(20px, -25px) scale(1.08); }
+  66% { transform: translate(-18px, 18px) scale(0.95); }
+}
+
+/* Change Password page: fully centers its card over the page's watery
+   background (above). */
 .account-page {
   position: relative;
   min-height: calc(100vh - 88px);
   display: flex;
   align-items: center;
   justify-content: center;
-  overflow: hidden;
-  border-radius: 14px;
-}
-.account-blob {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(60px);
-  opacity: 0.55;
-  pointer-events: none;
-  z-index: 0;
-  animation: account-float 14s ease-in-out infinite;
-}
-.account-blob-1 {
-  width: 320px; height: 320px;
-  top: -60px; left: -60px;
-  background: radial-gradient(circle at 30% 30%, var(--maroon), transparent 70%);
-  animation-delay: 0s;
-}
-.account-blob-2 {
-  width: 360px; height: 360px;
-  bottom: -100px; right: -80px;
-  background: radial-gradient(circle at 60% 60%, var(--blush), transparent 70%);
-  animation-delay: 3s;
-}
-.account-blob-3 {
-  width: 260px; height: 260px;
-  top: 40%; left: 60%;
-  background: radial-gradient(circle at 50% 50%, var(--deep-maroon), transparent 70%);
-  animation-delay: 6s;
-}
-@keyframes account-float {
-  0%, 100% { transform: translate(0, 0) scale(1); }
-  33% { transform: translate(20px, -25px) scale(1.08); }
-  66% { transform: translate(-18px, 18px) scale(0.95); }
 }
 .account-card {
   position: relative;
