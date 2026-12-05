@@ -17,7 +17,7 @@ function role_label($role, $designation = '') {
 }
 
 $departments = $pdo->query('SELECT id, name FROM departments ORDER BY name')->fetchAll();
-$managers = $pdo->query("SELECT id, name, role FROM users WHERE role IN ('admin','manager') AND active = 1 ORDER BY name")->fetchAll();
+$managers = $pdo->query("SELECT id, name, role, designation, department_id FROM users WHERE role IN ('admin','manager') AND active = 1 ORDER BY name")->fetchAll();
 
 // The four role choices shown in the UI map onto the underlying role enum
 // (admin/manager/team) plus a designation convention:
@@ -158,7 +158,7 @@ require __DIR__ . '/includes/layout_top.php';
       </div>
     </div>
     <script>
-      (function () {
+      document.addEventListener('DOMContentLoaded', function () {
         var roleSel = document.getElementById('role_select');
         var deptSel = document.getElementById('department_select');
         var desigField = document.getElementById('designation_field');
@@ -181,19 +181,44 @@ require __DIR__ . '/includes/layout_top.php';
           }
         }
 
+        // Reports To is scoped to the chosen department: that department's
+        // Team Lead, plus Hr and Founder, who are common to everyone.
+        var reportsSel = document.getElementById('reports_to_select');
+        var allManagers = <?= json_encode(array_map(function ($m) {
+            return [
+                'id' => (int)$m['id'],
+                'label' => $m['name'] . ' (' . role_label($m['role'], $m['designation']) . ')',
+                'department_id' => $m['department_id'] !== null ? (int)$m['department_id'] : null,
+                'is_common' => $m['role'] === 'admin', // Founder / Hr
+            ];
+        }, $managers)) ?>;
+
+        function updateReportsTo() {
+          var deptId = deptSel.value !== '' ? parseInt(deptSel.value, 10) : null;
+          var currentVal = reportsSel.value;
+          reportsSel.innerHTML = '';
+          reportsSel.appendChild(new Option('— None —', ''));
+          allManagers.forEach(function (m) {
+            if (m.is_common || (deptId !== null && m.department_id === deptId)) {
+              reportsSel.appendChild(new Option(m.label, m.id));
+            }
+          });
+          if ([].slice.call(reportsSel.options).some(function (o) { return o.value === currentVal; })) {
+            reportsSel.value = currentVal;
+          }
+        }
+
         roleSel.addEventListener('change', updateDesignation);
-        deptSel.addEventListener('change', updateDesignation);
+        deptSel.addEventListener('change', function () { updateDesignation(); updateReportsTo(); });
         updateDesignation();
-      })();
+        updateReportsTo();
+      });
     </script>
     <div class="form-row">
       <div>
         <label>Reports To</label>
-        <select name="reports_to">
+        <select name="reports_to" id="reports_to_select">
           <option value="">— None —</option>
-          <?php foreach ($managers as $m): ?>
-            <option value="<?= (int)$m['id'] ?>"><?= h($m['name']) ?> (<?= h(role_label($m['role'])) ?>)</option>
-          <?php endforeach; ?>
         </select>
       </div>
       <div>
