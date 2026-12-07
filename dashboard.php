@@ -39,57 +39,6 @@ foreach ($myStatusStmt->fetchAll() as $row) {
     $myStatusCounts[$label] = ($myStatusCounts[$label] ?? 0) + (int)$row['c'];
 }
 
-// Date range for every chart on this page (personal + company-wide), shared
-// by one Filter form. Defaults to the last 30 days.
-$chartFrom = trim($_GET['chart_from'] ?? '');
-$chartTo = trim($_GET['chart_to'] ?? '');
-if ($chartFrom === '' && $chartTo === '') {
-    $chartFrom = date('Y-m-d', strtotime('-29 days'));
-    $chartTo = date('Y-m-d');
-}
-$rangeStart = $chartFrom . ' 00:00:00';
-$rangeEnd = $chartTo . ' 23:59:59';
-
-// Everyone sees their own work: completion trend, on-time rate, status
-// breakdown, for the selected range.
-$myTrendStmt = $pdo->prepare("SELECT DATE(al.created_at) d, COUNT(*) c
-    FROM activity_logs al JOIN tasks t ON t.id = al.task_id
-    WHERE al.action = 'status_changed' AND al.new_value = 'done'
-      AND t.assignee_id = ? AND al.created_at BETWEEN ? AND ?
-    GROUP BY DATE(al.created_at) ORDER BY d");
-$myTrendStmt->execute([$u['id'], $rangeStart, $rangeEnd]);
-$myTrendRows = $myTrendStmt->fetchAll(PDO::FETCH_KEY_PAIR);
-$myTrendLabels = [];
-$myTrendData = [];
-$cursor = strtotime($chartFrom);
-$endTs = strtotime($chartTo);
-while ($cursor <= $endTs) {
-    $key = date('Y-m-d', $cursor);
-    $myTrendLabels[] = date('d M', $cursor);
-    $myTrendData[] = (int)($myTrendRows[$key] ?? 0);
-    $cursor = strtotime('+1 day', $cursor);
-}
-
-$myOnTimeStmt = $pdo->prepare("SELECT
-    SUM(CASE WHEN t.due_date IS NULL OR completed.completed_at <= t.due_date THEN 1 ELSE 0 END) AS on_time,
-    COUNT(*) AS total
-    FROM tasks t
-    JOIN (SELECT task_id, MAX(created_at) completed_at FROM activity_logs
-          WHERE action = 'status_changed' AND new_value = 'done' GROUP BY task_id) completed
-      ON completed.task_id = t.id
-    WHERE t.assignee_id = ? AND completed.completed_at BETWEEN ? AND ?");
-$myOnTimeStmt->execute([$u['id'], $rangeStart, $rangeEnd]);
-$myOnTimeRow = $myOnTimeStmt->fetch();
-$myOnTimePct = $myOnTimeRow && $myOnTimeRow['total'] > 0 ? round($myOnTimeRow['on_time'] / $myOnTimeRow['total'] * 100) : 0;
-
-$myRangeStatusStmt = $pdo->prepare('SELECT status, COUNT(*) c FROM tasks WHERE assignee_id = ? AND due_date BETWEEN ? AND ? GROUP BY status');
-$myRangeStatusStmt->execute([$u['id'], $rangeStart, $rangeEnd]);
-$myRangeStatusCounts = ['Pending' => 0, 'Processing' => 0, 'Complete' => 0];
-foreach ($myRangeStatusStmt->fetchAll() as $row) {
-    $label = status_label($row['status']);
-    if (isset($myRangeStatusCounts[$label])) $myRangeStatusCounts[$label] += (int)$row['c'];
-}
-
 if (is_founder_or_hr($u)) {
     $memberCount = $pdo->query('SELECT COUNT(*) c FROM users WHERE active = 1')->fetch()['c'];
 
@@ -110,7 +59,16 @@ if (is_founder_or_hr($u)) {
         JOIN tasks t ON t.id = al.task_id
         ORDER BY al.created_at DESC LIMIT 10")->fetchAll();
 
-    // Company-wide analytics (founder/HR only), same date range as above.
+    // Analytics charts - all scoped to this date range (default: last 30 days),
+    // driven entirely by real task/activity data, not sample numbers.
+    $chartFrom = trim($_GET['chart_from'] ?? '');
+    $chartTo = trim($_GET['chart_to'] ?? '');
+    if ($chartFrom === '' && $chartTo === '') {
+        $chartFrom = date('Y-m-d', strtotime('-29 days'));
+        $chartTo = date('Y-m-d');
+    }
+    $rangeStart = ($chartFrom !== '' ? $chartFrom : '2000-01-01') . ' 00:00:00';
+    $rangeEnd = ($chartTo !== '' ? $chartTo : date('Y-m-d')) . ' 23:59:59';
 
     // 1. Completion trend - tasks marked Complete per day in range.
     $trendStmt = $pdo->prepare("SELECT DATE(al.created_at) d, COUNT(*) c
@@ -180,8 +138,16 @@ if (is_founder_or_hr($u)) {
   <div class="stat-box"><strong><?= $myStatusCounts['Complete'] ?></strong><small>Complete</small></div>
 </div>
 
+<?php if (is_founder_or_hr($u)): ?>
+<div class="stat-row">
+  <div class="stat-box"><strong><?= $memberCount ?></strong><small>Active team members</small></div>
+  <div class="stat-box"><strong><?= $statusCounts['Pending'] ?></strong><small>Pending company-wide</small></div>
+  <div class="stat-box"><strong><?= $statusCounts['Processing'] ?></strong><small>Processing company-wide</small></div>
+  <div class="stat-box"><strong><?= $statusCounts['Complete'] ?></strong><small>Complete company-wide</small></div>
+</div>
+
 <div class="card">
-  <h3>Your work</h3>
+  <h3>Analytics</h3>
   <form method="get" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px;">
     <div style="display:flex;flex-direction:column;gap:4px;">
       <label style="font-size:12px;color:#777;">From</label>
@@ -193,40 +159,7 @@ if (is_founder_or_hr($u)) {
     </div>
     <button class="btn" type="submit" style="margin-top:20px;">Filter</button>
   </form>
-</div>
 
-<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:20px;">
-  <div class="card" style="margin-bottom:0;">
-    <h3 style="font-size:14px;margin:0 0 10px;">Your completion trend</h3>
-    <div style="position:relative;width:100%;height:200px;">
-      <canvas id="myTrendChart" role="img" aria-label="Line chart of your tasks completed per day in the selected range"></canvas>
-    </div>
-  </div>
-  <div class="card" style="margin-bottom:0;">
-    <h3 style="font-size:14px;margin:0 0 10px;">Your on-time rate</h3>
-    <div style="position:relative;width:100%;height:200px;">
-      <canvas id="myOnTimeChart" role="img" aria-label="Donut chart showing your percentage of tasks completed on or before the deadline"></canvas>
-    </div>
-  </div>
-  <div class="card" style="margin-bottom:0;">
-    <h3 style="font-size:14px;margin:0 0 10px;">Your status breakdown</h3>
-    <div style="position:relative;width:100%;height:200px;">
-      <canvas id="myStatusChart" role="img" aria-label="Donut chart of your pending, processing and complete tasks due in the range"></canvas>
-    </div>
-  </div>
-</div>
-
-<?php if (is_founder_or_hr($u)): ?>
-<div class="stat-row">
-  <div class="stat-box"><strong><?= $memberCount ?></strong><small>Active team members</small></div>
-  <div class="stat-box"><strong><?= $statusCounts['Pending'] ?></strong><small>Pending company-wide</small></div>
-  <div class="stat-box"><strong><?= $statusCounts['Processing'] ?></strong><small>Processing company-wide</small></div>
-  <div class="stat-box"><strong><?= $statusCounts['Complete'] ?></strong><small>Complete company-wide</small></div>
-</div>
-
-<div class="card">
-  <h3>Company-wide analytics</h3>
-  <p style="font-size:13px;color:#777;margin:-6px 0 0;">Same date range as Your work, above.</p>
 </div>
 
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px;">
@@ -255,79 +188,57 @@ if (is_founder_or_hr($u)) {
     </div>
   </div>
 </div>
-<?php endif; ?>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js" defer></script>
-<script>
-// Reusable chart builders - shared by every person's own charts and (for
-// Founder/HR) the company-wide ones below, so the Chart.js config is
-// written once instead of once per chart.
-function dashLineChart(id, labels, data) {
-  const el = document.getElementById(id);
-  if (!el) return;
-  new Chart(el, {
+<script defer>
+document.addEventListener('DOMContentLoaded', function () {
+  new Chart(document.getElementById('trendChart'), {
     type: 'line',
-    data: { labels, datasets: [{ data, borderColor: '#257de0', backgroundColor: 'rgba(37,125,224,0.1)', fill: true, tension: 0.3, pointRadius: 0, borderWidth: 2 }] },
+    data: {
+      labels: <?= json_encode($trendLabels) ?>,
+      datasets: [{ data: <?= json_encode($trendData) ?>, borderColor: '#257de0', backgroundColor: 'rgba(37,125,224,0.1)', fill: true, tension: 0.3, pointRadius: 0, borderWidth: 2 }]
+    },
     options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
       scales: { x: { ticks: { maxTicksLimit: 8 }, grid: { display: false } }, y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
   });
-}
 
-function dashDonutChart(id, labels, data, colors) {
-  const el = document.getElementById(id);
-  if (!el) return;
-  new Chart(el, {
-    type: 'doughnut',
-    data: { labels, datasets: [{ data, backgroundColor: colors }] },
-    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } } }
-  });
-}
-
-function dashStackedBarChart(id, labels, datasets) {
-  const el = document.getElementById(id);
-  if (!el) return;
-  new Chart(el, {
+  new Chart(document.getElementById('workloadChart'), {
     type: 'bar',
-    data: { labels, datasets },
+    data: {
+      labels: <?= json_encode(array_keys($workload)) ?>,
+      datasets: [
+        { label: 'Active', data: <?= json_encode(array_column($workload, 'Pending')) ?>, backgroundColor: '#f2a600' },
+        { label: 'Processing', data: <?= json_encode(array_column($workload, 'Processing')) ?>, backgroundColor: '#257de0' },
+        { label: 'Complete', data: <?= json_encode(array_column($workload, 'Complete')) ?>, backgroundColor: '#00b894' }
+      ]
+    },
     options: { responsive: true, maintainAspectRatio: false,
       scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true, ticks: { stepSize: 1 } } },
       plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } } }
   });
-}
 
-function dashPercentBarChart(id, labels, data) {
-  const el = document.getElementById(id);
-  if (!el) return;
-  new Chart(el, {
+  new Chart(document.getElementById('onTimeChart'), {
     type: 'bar',
-    data: { labels, datasets: [{ data, backgroundColor: '#f47230' }] },
+    data: {
+      labels: <?= json_encode(array_column($onTimeRows, 'name')) ?>,
+      datasets: [{ data: <?= json_encode(array_map(fn($r) => $r['total'] > 0 ? round($r['on_time'] / $r['total'] * 100) : 0, $onTimeRows)) ?>, backgroundColor: '#f47230' }]
+    },
     options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false },
       tooltip: { callbacks: { label: (ctx) => ctx.parsed.y + '% on time' } } },
       scales: { y: { beginAtZero: true, max: 100, ticks: { callback: (v) => v + '%' } } } }
   });
-}
 
-document.addEventListener('DOMContentLoaded', function () {
-  // Your work (every role).
-  dashLineChart('myTrendChart', <?= json_encode($myTrendLabels) ?>, <?= json_encode($myTrendData) ?>);
-  dashDonutChart('myOnTimeChart', ['On time', 'Rest'], [<?= (int)$myOnTimePct ?>, <?= 100 - (int)$myOnTimePct ?>], ['#00b894', '#e7e7e7']);
-  dashDonutChart('myStatusChart', ['Pending', 'Processing', 'Complete'], <?= json_encode(array_values($myRangeStatusCounts)) ?>, ['#f2a600', '#257de0', '#00b894']);
-
-  <?php if (is_founder_or_hr($u)): ?>
-  // Company-wide (Founder/HR only) - same builder functions as above.
-  dashLineChart('trendChart', <?= json_encode($trendLabels) ?>, <?= json_encode($trendData) ?>);
-  dashStackedBarChart('workloadChart', <?= json_encode(array_keys($workload)) ?>, [
-    { label: 'Active', data: <?= json_encode(array_column($workload, 'Pending')) ?>, backgroundColor: '#f2a600' },
-    { label: 'Processing', data: <?= json_encode(array_column($workload, 'Processing')) ?>, backgroundColor: '#257de0' },
-    { label: 'Complete', data: <?= json_encode(array_column($workload, 'Complete')) ?>, backgroundColor: '#00b894' }
-  ]);
-  dashPercentBarChart('onTimeChart', <?= json_encode(array_column($onTimeRows, 'name')) ?>, <?= json_encode(array_map(fn($r) => $r['total'] > 0 ? round($r['on_time'] / $r['total'] * 100) : 0, $onTimeRows)) ?>);
-  dashDonutChart('statusChart', ['Pending', 'Processing', 'Complete'], <?= json_encode(array_values($rangeStatusCounts)) ?>, ['#f2a600', '#257de0', '#00b894']);
-  <?php endif; ?>
+  new Chart(document.getElementById('statusChart'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Pending', 'Processing', 'Complete'],
+      datasets: [{ data: <?= json_encode(array_values($rangeStatusCounts)) ?>, backgroundColor: ['#f2a600', '#257de0', '#00b894'] }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } } }
+  });
 });
 </script>
 
-<?php if (is_founder_or_hr($u)): ?>
 <div class="card">
   <h3>Departments overview</h3>
   <table>
