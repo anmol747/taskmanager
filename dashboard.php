@@ -147,22 +147,6 @@ if (is_founder_or_hr($u)) {
 </div>
 
 <div class="card">
-  <h3>Departments overview</h3>
-  <table>
-    <tr><th>Department</th><th>Team Lead</th><th>Members</th><th>Open tasks</th></tr>
-    <?php foreach ($deptRows as $d): ?>
-      <tr>
-        <td><?= h($d['name']) ?></td>
-        <td><?= h($d['leads'] ?: '—') ?></td>
-        <td><?= (int)$d['member_count'] ?></td>
-        <td><?= (int)$d['open_tasks'] ?></td>
-      </tr>
-    <?php endforeach; ?>
-    <?php if (!$deptRows): ?><tr><td colspan="4">No departments yet.</td></tr><?php endif; ?>
-  </table>
-</div>
-
-<div class="card">
   <h3>Analytics</h3>
   <form method="get" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px;">
     <div style="display:flex;flex-direction:column;gap:4px;">
@@ -253,6 +237,23 @@ document.addEventListener('DOMContentLoaded', function () {
   });
 });
 </script>
+
+<div class="card">
+  <h3>Departments overview</h3>
+  <table>
+    <tr><th>Department</th><th>Team Lead</th><th>Members</th><th>Open tasks</th></tr>
+    <?php foreach ($deptRows as $d): ?>
+      <tr>
+        <td><?= h($d['name']) ?></td>
+        <td><?= h($d['leads'] ?: '—') ?></td>
+        <td><?= (int)$d['member_count'] ?></td>
+        <td><?= (int)$d['open_tasks'] ?></td>
+      </tr>
+    <?php endforeach; ?>
+    <?php if (!$deptRows): ?><tr><td colspan="4">No departments yet.</td></tr><?php endif; ?>
+  </table>
+</div>
+
 
 <div class="card">
   <h3>Recent activity</h3>
