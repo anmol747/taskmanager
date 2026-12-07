@@ -30,6 +30,57 @@ $canAct = $isAdmin
     || (int)$task['created_by'] === (int)$u['id']
     || (is_lead($u) && $task['assignee_dept'] !== null && (int)$task['assignee_dept'] === (int)$u['department_id']);
 
+// Editing the task itself (title, description, assignee, priority, due
+// date) is for whoever assigned it, Founder/Hr, or the Team Lead of the
+// assignee's department - not just anyone who happens to be assigned to it.
+$canEdit = $isAdmin
+    || (int)$task['created_by'] === (int)$u['id']
+    || (is_lead($u) && $task['assignee_dept'] !== null && (int)$task['assignee_dept'] === (int)$u['department_id']);
+
+if ($canEdit) {
+    $editAssignable = $pdo->query('
+        SELECT u.id, u.name, d.name AS department_name
+        FROM users u LEFT JOIN departments d ON d.id = u.department_id
+        WHERE u.active = 1 ORDER BY u.name
+    ')->fetchAll();
+    $editProjects = $pdo->query('SELECT id, name, code FROM projects ORDER BY name')->fetchAll();
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['edit_task'])) {
+    if (!$canEdit) {
+        die('You are not allowed to edit this task.');
+    }
+    $newProjectId = (int)($_POST['project_id'] ?? 0);
+    $newTitle = trim($_POST['title'] ?? '');
+    $newAssignee = $_POST['assignee_id'] ?: null;
+    if (!$newProjectId || $newTitle === '') {
+        die('Please choose a project and enter a title.');
+    }
+    $editAssignableIds = array_column($editAssignable, 'id');
+    if ($newAssignee !== null && !in_array((int)$newAssignee, array_map('intval', $editAssignableIds), true)) {
+        die('That person is not an active team member.');
+    }
+
+    $newDescription = sanitize_rich_text($_POST['description'] ?? '');
+    $newDueDate = !empty($_POST['due_date']) ? date('Y-m-d H:i:s', strtotime($_POST['due_date'])) : null;
+    $newPriority = $_POST['priority'] ?? $task['priority'];
+
+    $oldAssigneeId = $task['assignee_id'];
+
+    $stmt = $pdo->prepare('UPDATE tasks SET project_id = ?, title = ?, description = ?, assignee_id = ?, priority = ?, due_date = ? WHERE id = ?');
+    $stmt->execute([$newProjectId, $newTitle, $newDescription, $newAssignee, $newPriority, $newDueDate, $taskId]);
+
+    $log = $pdo->prepare('INSERT INTO activity_logs (task_id, user_id, action) VALUES (?,?,?)');
+    $log->execute([$taskId, $u['id'], 'edited']);
+
+    if ($newAssignee && (int)$newAssignee !== (int)$oldAssigneeId) {
+        notify_user($newAssignee, $taskId, $u['name'] . ' assigned you "' . $newTitle . '".', $u['id'], 'my_tasks');
+    }
+
+    header('Location: /task_view.php?id=' . $taskId . '&edited=1');
+    exit;
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_comment'])) {
     $body = trim($_POST['body'] ?? '');
     if ($body !== '') {
@@ -110,6 +161,64 @@ $attachments = $attachments->fetchAll();
   </p>
   <?php if ($task['description']): ?><div class="rte-display"><?= $task['description'] ?></div><?php endif; ?>
   <?php if (!empty($task['link_url'])): ?><p>Link: <a href="<?= h($task['link_url']) ?>" target="_blank" rel="noopener noreferrer"><?= h($task['link_url']) ?></a></p><?php endif; ?>
+
+  <?php if ($canEdit): ?>
+  <details style="margin-top:14px;">
+    <summary class="btn" style="display:inline-block;cursor:pointer;">Edit task</summary>
+    <?php if (($_GET['edited'] ?? '') === '1'): ?>
+      <p style="background:#e6f7ec;color:#1a7a3f;padding:10px 14px;border-radius:8px;font-size:14px;margin-top:10px;">Task updated.</p>
+    <?php endif; ?>
+    <form method="post" style="margin-top:10px;">
+      <div class="form-row">
+        <div>
+          <label>Project</label>
+          <select name="project_id" required>
+            <?php foreach ($editProjects as $p): ?>
+              <option value="<?= (int)$p['id'] ?>" <?= (int)$p['id'] === (int)$task['project_id'] ? 'selected' : '' ?>><?= h($p['name']) ?> (<?= h($p['code']) ?>)</option>
+            <?php endforeach; ?>
+          </select>
+        </div>
+        <div><label>Title</label><input type="text" name="title" value="<?= h($task['title']) ?>" required></div>
+        <div>
+          <label>Assign to</label>
+          <select name="assignee_id">
+            <option value="">Unassigned</option>
+            <?php foreach ($editAssignable as $usr): ?>
+              <option value="<?= (int)$usr['id'] ?>" <?= (int)$usr['id'] === (int)$task['assignee_id'] ? 'selected' : '' ?>><?= h($usr['name']) ?><?= $usr['department_name'] ? ' (' . h($usr['department_name']) . ')' : '' ?></option>
+            <?php endforeach; ?>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div>
+          <label>Priority</label>
+          <select name="priority">
+            <?php foreach (['medium' => 'Medium', 'urgent' => 'Urgent', 'high' => 'High', 'low' => 'Low'] as $val => $label): ?>
+              <option value="<?= $val ?>" <?= $task['priority'] === $val ? 'selected' : '' ?>><?= $label ?></option>
+            <?php endforeach; ?>
+          </select>
+        </div>
+        <div>
+          <label>Deadline (date &amp; time)</label>
+          <input type="datetime-local" name="due_date" value="<?= $task['due_date'] ? h(date('Y-m-d\TH:i', strtotime($task['due_date']))) : '' ?>">
+        </div>
+      </div>
+      <label>Description &mdash; what to do</label>
+      <div class="rte">
+        <div class="rte-toolbar">
+          <button type="button" data-cmd="bold"><b>B</b></button>
+          <button type="button" data-cmd="italic"><i>I</i></button>
+          <button type="button" data-cmd="underline"><u>U</u></button>
+          <button type="button" data-cmd="insertUnorderedList">&bull; List</button>
+          <button type="button" data-cmd="insertOrderedList">1. List</button>
+        </div>
+        <div class="rte-editor" contenteditable="true" data-placeholder="Describe the task... paste a link here if needed"></div>
+        <input type="hidden" name="description" value="<?= h($task['description']) ?>">
+      </div>
+      <button class="btn" type="submit" name="edit_task">Save changes</button>
+    </form>
+  </details>
+  <?php endif; ?>
 
   <?php if ($attachments): ?>
   <div style="margin-top:14px;">
