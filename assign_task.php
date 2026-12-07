@@ -8,11 +8,12 @@ $u = current_user();
 // Anyone - Executive, Team Lead, Hr, Founder - can assign a task to anyone
 // else active in the company, with a deadline date & time.
 $assignable = $pdo->query('
-    SELECT u.id, u.name, d.name AS department_name
+    SELECT u.id, u.name, u.department_id, d.name AS department_name
     FROM users u LEFT JOIN departments d ON d.id = u.department_id
     WHERE u.active = 1 ORDER BY u.name
 ')->fetchAll();
 $projectsForAssign = $pdo->query('SELECT id, name, code FROM projects ORDER BY name')->fetchAll();
+$departmentsForAssign = $pdo->query('SELECT id, name FROM departments ORDER BY name')->fetchAll();
 
 $assignSuccess = false;
 
@@ -102,11 +103,22 @@ $allTasks = $listStmt->fetchAll();
         </select>
       </div>
       <div><label>Title</label><input type="text" name="title" required></div>
+    </div>
+    <div class="form-row">
+      <div>
+        <label>Department</label>
+        <select id="assignDeptFilter">
+          <option value="">All departments</option>
+          <?php foreach ($departmentsForAssign as $d): ?>
+            <option value="<?= (int)$d['id'] ?>"><?= h($d['name']) ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
       <div>
         <label>Assign to</label>
-        <select name="assignee_id">
+        <select name="assignee_id" id="assignAssigneeSelect">
           <option value="">Unassigned</option>
-          <?php foreach ($assignable as $usr): ?><option value="<?= (int)$usr['id'] ?>"><?= h($usr['name']) ?><?= $usr['department_name'] ? ' (' . h($usr['department_name']) . ')' : '' ?></option><?php endforeach; ?>
+          <?php foreach ($assignable as $usr): ?><option value="<?= (int)$usr['id'] ?>" data-dept="<?= (int)($usr['department_id'] ?? 0) ?>"><?= h($usr['name']) ?><?= $usr['department_name'] ? ' (' . h($usr['department_name']) . ')' : '' ?></option><?php endforeach; ?>
         </select>
       </div>
     </div>
@@ -139,6 +151,28 @@ $allTasks = $listStmt->fetchAll();
     <button class="btn" type="submit" name="assign_task">Assign task</button>
   </form>
 </div>
+
+<script>
+(function () {
+  var deptFilter = document.getElementById('assignDeptFilter');
+  var assigneeSelect = document.getElementById('assignAssigneeSelect');
+  if (!deptFilter || !assigneeSelect) return;
+  var options = Array.prototype.slice.call(assigneeSelect.options);
+
+  deptFilter.addEventListener('change', function () {
+    var deptId = deptFilter.value;
+    var selectedStillVisible = false;
+    options.forEach(function (opt) {
+      if (opt.value === '') { return; } // keep "Unassigned" always visible
+      var show = !deptId || opt.getAttribute('data-dept') === deptId;
+      opt.hidden = !show;
+      opt.disabled = !show;
+      if (show && opt.selected) selectedStillVisible = true;
+    });
+    if (!selectedStillVisible) assigneeSelect.value = '';
+  });
+})();
+</script>
 
 <div class="card">
   <h3>All tasks</h3>
