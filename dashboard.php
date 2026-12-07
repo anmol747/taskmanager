@@ -195,22 +195,22 @@ if (is_founder_or_hr($u)) {
   </form>
 </div>
 
-<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:20px;">
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px;">
   <div class="card" style="margin-bottom:0;">
-    <h3 style="font-size:14px;margin:0 0 10px;">Your completion trend</h3>
-    <div style="position:relative;width:100%;height:200px;">
+    <h3 style="font-size:14px;margin:0 0 10px;">Completion trend</h3>
+    <div style="position:relative;width:100%;height:220px;">
       <canvas id="myTrendChart" role="img" aria-label="Line chart of your tasks completed per day in the selected range"></canvas>
     </div>
   </div>
   <div class="card" style="margin-bottom:0;">
-    <h3 style="font-size:14px;margin:0 0 10px;">Your on-time rate</h3>
-    <div style="position:relative;width:100%;height:200px;">
-      <canvas id="myOnTimeChart" role="img" aria-label="Donut chart showing your percentage of tasks completed on or before the deadline"></canvas>
+    <h3 style="font-size:14px;margin:0 0 10px;">On-time completion rate</h3>
+    <div style="position:relative;width:100%;height:220px;">
+      <canvas id="myOnTimeChart" role="img" aria-label="Bar chart showing your percentage of tasks completed on or before the deadline"></canvas>
     </div>
   </div>
   <div class="card" style="margin-bottom:0;">
-    <h3 style="font-size:14px;margin:0 0 10px;">Your status breakdown</h3>
-    <div style="position:relative;width:100%;height:200px;">
+    <h3 style="font-size:14px;margin:0 0 10px;">Status breakdown (due in range)</h3>
+    <div style="position:relative;width:100%;height:220px;">
       <canvas id="myStatusChart" role="img" aria-label="Donut chart of your pending, processing and complete tasks due in the range"></canvas>
     </div>
   </div>
@@ -308,9 +308,10 @@ function dashPercentBarChart(id, labels, data) {
 }
 
 document.addEventListener('DOMContentLoaded', function () {
-  // Your work (every role).
+  // Your work (every role) - same builder functions and look as the
+  // company-wide Analytics section below.
   dashLineChart('myTrendChart', <?= json_encode($myTrendLabels) ?>, <?= json_encode($myTrendData) ?>);
-  dashDonutChart('myOnTimeChart', ['On time', 'Rest'], [<?= (int)$myOnTimePct ?>, <?= 100 - (int)$myOnTimePct ?>], ['#00b894', '#e7e7e7']);
+  dashPercentBarChart('myOnTimeChart', [<?= json_encode($u['name']) ?>], [<?= (int)$myOnTimePct ?>]);
   dashDonutChart('myStatusChart', ['Pending', 'Processing', 'Complete'], <?= json_encode(array_values($myRangeStatusCounts)) ?>, ['#f2a600', '#257de0', '#00b894']);
 
   <?php if (is_founder_or_hr($u)): ?>
