@@ -94,10 +94,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['reassign_task'])) {
     exit;
 }
 
-$sql = "SELECT t.*, p.name AS project_name, usr.name AS assignee_name, usr.department_id AS assignee_dept
+$sql = "SELECT t.*, p.name AS project_name, usr.name AS assignee_name, usr.department_id AS assignee_dept,
+        creator.name AS creator_name
         FROM tasks t
         JOIN projects p ON p.id = t.project_id
-        LEFT JOIN users usr ON usr.id = t.assignee_id";
+        LEFT JOIN users usr ON usr.id = t.assignee_id
+        LEFT JOIN users creator ON creator.id = t.created_by";
 $where = [];
 if ($filterProject) $where[] = 't.project_id = ' . $filterProject;
 if (!$isAdmin) {
@@ -162,13 +164,14 @@ $tasks = $pdo->query($sql)->fetchAll();
     Status is updated by whoever currently holds the task (see their My Tasks page). You can check status here and reassign who holds it.
   </p>
   <table>
-    <tr><th>Code</th><th>Title</th><th>Project</th><th>Assigned to</th><th>Priority</th><th>Status</th><th>Due</th><th>Reassign</th></tr>
+    <tr><th>Code</th><th>Title</th><th>Project</th><th>Assigned to</th><th>Assigned by</th><th>Priority</th><th>Status</th><th>Due</th><th>Reassign</th></tr>
     <?php foreach ($tasks as $t): ?>
       <tr>
         <td><a href="/task_view.php?id=<?= (int)$t['id'] ?>"><?= h($t['task_code']) ?></a></td>
         <td><a href="/task_view.php?id=<?= (int)$t['id'] ?>"><?= h($t['title']) ?></a><?php if (in_array((int)$t['id'], $newly_notified_task_ids, true)): ?> <span class="task-new-dot" title="New comment or update"></span><?php endif; ?></td>
         <td><?= h($t['project_name']) ?></td>
         <td><?= h($t['assignee_name'] ?? 'Unassigned') ?></td>
+        <td><?= h($t['creator_name'] ?? '—') ?></td>
         <td><?= h(ucfirst($t['priority'])) ?></td>
         <td><span class="badge badge-<?= h(status_badge_class($t['status'])) ?>"><?= h(status_label($t['status'])) ?></span></td>
         <td><?= $t['due_date'] ? h(date('d M, H:i', strtotime($t['due_date']))) : '—' ?></td>
@@ -186,7 +189,7 @@ $tasks = $pdo->query($sql)->fetchAll();
         </td>
       </tr>
     <?php endforeach; ?>
-    <?php if (!$tasks): ?><tr><td colspan="8">No tasks yet.</td></tr><?php endif; ?>
+    <?php if (!$tasks): ?><tr><td colspan="9">No tasks yet.</td></tr><?php endif; ?>
   </table>
 </div>
 
