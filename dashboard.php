@@ -70,13 +70,25 @@ if (is_founder_or_hr($u)) {
     $rangeStart = ($chartFrom !== '' ? $chartFrom : '2000-01-01') . ' 00:00:00';
     $rangeEnd = ($chartTo !== '' ? $chartTo : date('Y-m-d')) . ' 23:59:59';
 
+    // Optional: view one employee's own Analytics instead of the whole
+    // company. Empty/"" means "All employees" (the default, unchanged
+    // behaviour).
+    $employees = $pdo->query('SELECT id, name FROM users WHERE active = 1 ORDER BY name')->fetchAll();
+    $employeeId = (int)($_GET['employee_id'] ?? 0);
+    if ($employeeId && !in_array($employeeId, array_column($employees, 'id'), true)) {
+        $employeeId = 0;
+    }
+
     // 1. Completion trend - tasks marked Complete per day in range.
-    $trendStmt = $pdo->prepare("SELECT DATE(al.created_at) d, COUNT(*) c
-        FROM activity_logs al
+    $trendSql = "SELECT DATE(al.created_at) d, COUNT(*) c
+        FROM activity_logs al JOIN tasks t ON t.id = al.task_id
         WHERE al.action = 'status_changed' AND al.new_value = 'done'
-          AND al.created_at BETWEEN ? AND ?
-        GROUP BY DATE(al.created_at) ORDER BY d");
-    $trendStmt->execute([$rangeStart, $rangeEnd]);
+          AND al.created_at BETWEEN ? AND ?";
+    $trendParams = [$rangeStart, $rangeEnd];
+    if ($employeeId) { $trendSql .= ' AND t.assignee_id = ?'; $trendParams[] = $employeeId; }
+    $trendSql .= ' GROUP BY DATE(al.created_at) ORDER BY d';
+    $trendStmt = $pdo->prepare($trendSql);
+    $trendStmt->execute($trendParams);
     $trendRows = $trendStmt->fetchAll(PDO::FETCH_KEY_PAIR);
     $trendLabels = [];
     $trendData = [];
@@ -90,10 +102,13 @@ if (is_founder_or_hr($u)) {
     }
 
     // 2. Workload per person - tasks due in range, by status.
-    $workloadStmt = $pdo->prepare("SELECT u.name, t.status
+    $workloadSql = "SELECT u.name, t.status
         FROM tasks t JOIN users u ON u.id = t.assignee_id
-        WHERE u.active = 1 AND t.due_date BETWEEN ? AND ?");
-    $workloadStmt->execute([$rangeStart, $rangeEnd]);
+        WHERE u.active = 1 AND t.due_date BETWEEN ? AND ?";
+    $workloadParams = [$rangeStart, $rangeEnd];
+    if ($employeeId) { $workloadSql .= ' AND u.id = ?'; $workloadParams[] = $employeeId; }
+    $workloadStmt = $pdo->prepare($workloadSql);
+    $workloadStmt->execute($workloadParams);
     $workload = [];
     foreach ($workloadStmt->fetchAll() as $row) {
         $name = $row['name'];
@@ -105,7 +120,7 @@ if (is_founder_or_hr($u)) {
     $workload = array_slice($workload, 0, 10, true);
 
     // 3. On-time completion rate per person - among tasks completed in range.
-    $onTimeStmt = $pdo->prepare("SELECT u.name,
+    $onTimeSql = "SELECT u.name,
         SUM(CASE WHEN t.due_date IS NULL OR completed.completed_at <= t.due_date THEN 1 ELSE 0 END) AS on_time,
         COUNT(*) AS total
         FROM tasks t
@@ -113,15 +128,22 @@ if (is_founder_or_hr($u)) {
         JOIN (SELECT task_id, MAX(created_at) completed_at FROM activity_logs
               WHERE action = 'status_changed' AND new_value = 'done' GROUP BY task_id) completed
           ON completed.task_id = t.id
-        WHERE u.active = 1 AND completed.completed_at BETWEEN ? AND ?
-        GROUP BY u.id, u.name
-        ORDER BY total DESC LIMIT 10");
-    $onTimeStmt->execute([$rangeStart, $rangeEnd]);
+        WHERE u.active = 1 AND completed.completed_at BETWEEN ? AND ?";
+    $onTimeParams = [$rangeStart, $rangeEnd];
+    if ($employeeId) { $onTimeSql .= ' AND u.id = ?'; $onTimeParams[] = $employeeId; }
+    $onTimeSql .= ' GROUP BY u.id, u.name ORDER BY total DESC LIMIT 10';
+    $onTimeStmt = $pdo->prepare($onTimeSql);
+    $onTimeStmt->execute($onTimeParams);
     $onTimeRows = $onTimeStmt->fetchAll();
 
-    // 4. Status breakdown - tasks due in range, by status, company-wide.
-    $rangeStatusStmt = $pdo->prepare("SELECT status, COUNT(*) c FROM tasks WHERE due_date BETWEEN ? AND ? GROUP BY status");
-    $rangeStatusStmt->execute([$rangeStart, $rangeEnd]);
+    // 4. Status breakdown - tasks due in range, by status (company-wide, or
+    // just the selected employee's own tasks).
+    $rangeStatusSql = "SELECT status, COUNT(*) c FROM tasks WHERE due_date BETWEEN ? AND ?";
+    $rangeStatusParams = [$rangeStart, $rangeEnd];
+    if ($employeeId) { $rangeStatusSql .= ' AND assignee_id = ?'; $rangeStatusParams[] = $employeeId; }
+    $rangeStatusSql .= ' GROUP BY status';
+    $rangeStatusStmt = $pdo->prepare($rangeStatusSql);
+    $rangeStatusStmt->execute($rangeStatusParams);
     $rangeStatusCounts = ['Pending' => 0, 'Processing' => 0, 'Complete' => 0];
     foreach ($rangeStatusStmt->fetchAll() as $row) {
         $label = status_label($row['status']);
@@ -157,6 +179,15 @@ if (is_founder_or_hr($u)) {
       <label style="font-size:12px;color:#777;">To</label>
       <input type="date" name="chart_to" value="<?= h($chartTo) ?>" style="width:auto;margin-bottom:0;">
     </div>
+    <div style="display:flex;flex-direction:column;gap:4px;">
+      <label style="font-size:12px;color:#777;">Employee</label>
+      <select name="employee_id" style="width:auto;margin-bottom:0;">
+        <option value="0">All employees</option>
+        <?php foreach ($employees as $emp): ?>
+          <option value="<?= $emp['id'] ?>" <?= $employeeId === (int)$emp['id'] ? 'selected' : '' ?>><?= h($emp['name']) ?></option>
+        <?php endforeach; ?>
+      </select>
+    </div>
     <button class="btn" type="submit" style="margin-top:20px;">Filter</button>
   </form>
 
@@ -164,13 +195,13 @@ if (is_founder_or_hr($u)) {
 
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px;">
   <div class="card" style="margin-bottom:0;">
-    <h3 style="font-size:14px;margin:0 0 10px;">Completion trend</h3>
+    <h3 style="font-size:14px;margin:0 0 10px;">Completion trend<?= $employeeId ? ' - ' . h($employees[array_search($employeeId, array_column($employees, 'id'))]['name']) : '' ?></h3>
     <div style="position:relative;width:100%;height:220px;">
       <canvas id="trendChart" role="img" aria-label="Line chart of tasks completed per day in the selected range"></canvas>
     </div>
   </div>
   <div class="card" style="margin-bottom:0;">
-    <h3 style="font-size:14px;margin:0 0 10px;">Workload by person (due in range)</h3>
+    <h3 style="font-size:14px;margin:0 0 10px;"><?= $employeeId ? 'Workload (due in range)' : 'Workload by person (due in range)' ?></h3>
     <div style="position:relative;width:100%;height:220px;">
       <canvas id="workloadChart" role="img" aria-label="Stacked bar chart of each person's active, processing and complete tasks due in the range"></canvas>
     </div>
@@ -182,7 +213,7 @@ if (is_founder_or_hr($u)) {
     </div>
   </div>
   <div class="card" style="margin-bottom:0;">
-    <h3 style="font-size:14px;margin:0 0 10px;">Status breakdown (due in range)</h3>
+    <h3 style="font-size:14px;margin:0 0 10px;">Status breakdown (due in range)<?= $employeeId ? ' - ' . h($employees[array_search($employeeId, array_column($employees, 'id'))]['name']) : '' ?></h3>
     <div style="position:relative;width:100%;height:220px;">
       <canvas id="statusChart" role="img" aria-label="Donut chart of pending, processing and complete tasks due in the range"></canvas>
     </div>
