@@ -160,30 +160,31 @@ if (is_founder_or_hr($u)) {
     <button class="btn" type="submit" style="margin-top:20px;">Filter</button>
   </form>
 
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
-    <div>
-      <p style="font-size:13px;color:#777;margin:0 0 6px;">Completion trend</p>
-      <div style="position:relative;width:100%;height:220px;">
-        <canvas id="trendChart" role="img" aria-label="Line chart of tasks completed per day in the selected range"></canvas>
-      </div>
+</div>
+
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px;">
+  <div class="card" style="margin-bottom:0;">
+    <h3 style="font-size:14px;margin:0 0 10px;">Completion trend</h3>
+    <div style="position:relative;width:100%;height:220px;">
+      <canvas id="trendChart" role="img" aria-label="Line chart of tasks completed per day in the selected range"></canvas>
     </div>
-    <div>
-      <p style="font-size:13px;color:#777;margin:0 0 6px;">Workload by person (due in range)</p>
-      <div style="position:relative;width:100%;height:220px;">
-        <canvas id="workloadChart" role="img" aria-label="Stacked bar chart of each person's active, processing and complete tasks due in the range"></canvas>
-      </div>
+  </div>
+  <div class="card" style="margin-bottom:0;">
+    <h3 style="font-size:14px;margin:0 0 10px;">Workload by person (due in range)</h3>
+    <div style="position:relative;width:100%;height:220px;">
+      <canvas id="workloadChart" role="img" aria-label="Stacked bar chart of each person's active, processing and complete tasks due in the range"></canvas>
     </div>
-    <div>
-      <p style="font-size:13px;color:#777;margin:0 0 6px;">On-time completion rate</p>
-      <div style="position:relative;width:100%;height:220px;">
-        <canvas id="onTimeChart" role="img" aria-label="Bar chart of each person's percentage of tasks completed on or before the deadline"></canvas>
-      </div>
+  </div>
+  <div class="card" style="margin-bottom:0;">
+    <h3 style="font-size:14px;margin:0 0 10px;">On-time completion rate</h3>
+    <div style="position:relative;width:100%;height:220px;">
+      <canvas id="onTimeChart" role="img" aria-label="Bar chart of each person's percentage of tasks completed on or before the deadline"></canvas>
     </div>
-    <div>
-      <p style="font-size:13px;color:#777;margin:0 0 6px;">Status breakdown (due in range)</p>
-      <div style="position:relative;width:100%;height:220px;">
-        <canvas id="statusChart" role="img" aria-label="Donut chart of pending, processing and complete tasks due in the range"></canvas>
-      </div>
+  </div>
+  <div class="card" style="margin-bottom:0;">
+    <h3 style="font-size:14px;margin:0 0 10px;">Status breakdown (due in range)</h3>
+    <div style="position:relative;width:100%;height:220px;">
+      <canvas id="statusChart" role="img" aria-label="Donut chart of pending, processing and complete tasks due in the range"></canvas>
     </div>
   </div>
 </div>
