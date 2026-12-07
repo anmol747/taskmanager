@@ -142,18 +142,18 @@ $allTasks = $listStmt->fetchAll();
 
 <div class="card">
   <h3>All tasks</h3>
-  <form method="get" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px;">
-    <div>
-      <label style="display:block;font-size:12px;color:#777;">From</label>
-      <input type="date" name="from_date" value="<?= h($fromDate) ?>">
+  <form method="get" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px;">
+    <div style="display:flex;flex-direction:column;gap:4px;">
+      <label style="font-size:12px;color:#777;">From</label>
+      <input type="date" name="from_date" value="<?= h($fromDate) ?>" style="width:auto;margin-bottom:0;">
     </div>
-    <div>
-      <label style="display:block;font-size:12px;color:#777;">To</label>
-      <input type="date" name="to_date" value="<?= h($toDate) ?>">
+    <div style="display:flex;flex-direction:column;gap:4px;">
+      <label style="font-size:12px;color:#777;">To</label>
+      <input type="date" name="to_date" value="<?= h($toDate) ?>" style="width:auto;margin-bottom:0;">
     </div>
-    <button class="btn" type="submit">Filter</button>
+    <button class="btn" type="submit" style="margin-top:20px;">Filter</button>
     <?php if ($fromDate !== '' || $toDate !== ''): ?>
-      <a href="/assign_task.php" class="btn" style="background:#888;">Clear</a>
+      <a href="/assign_task.php" class="btn" style="background:#888;margin-top:20px;">Clear</a>
     <?php endif; ?>
   </form>
   <table>
