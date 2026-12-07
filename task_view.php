@@ -22,15 +22,13 @@ if (!$task) {
 }
 
 $isAdmin = is_founder_or_hr($u);
-$canAccess = $isAdmin
+// Anyone in the company can now view any task's details (the All Tasks list
+// on Assign Task is open to everyone), but only the people actually
+// involved - or admins/leads - can act on it (change status, reassign etc).
+$canAct = $isAdmin
     || (int)$task['assignee_id'] === (int)$u['id']
     || (int)$task['created_by'] === (int)$u['id']
     || (is_lead($u) && $task['assignee_dept'] !== null && (int)$task['assignee_dept'] === (int)$u['department_id']);
-
-if (!$canAccess) {
-    http_response_code(403);
-    die('You do not have access to this task.');
-}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_comment'])) {
     $body = trim($_POST['body'] ?? '');

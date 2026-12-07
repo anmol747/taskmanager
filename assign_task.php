@@ -56,6 +56,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['assign_task'])) {
 if (($_GET['assigned'] ?? '') === '1') {
     $assignSuccess = true;
 }
+
+// Anyone can browse every task in the company, filtered by a date range
+// (matched against the deadline; a task with no deadline always shows when
+// no range is set).
+$fromDate = trim($_GET['from_date'] ?? '');
+$toDate = trim($_GET['to_date'] ?? '');
+
+$listSql = "SELECT t.*, p.name AS project_name, usr.name AS assignee_name, creator.name AS creator_name
+    FROM tasks t
+    JOIN projects p ON p.id = t.project_id
+    LEFT JOIN users usr ON usr.id = t.assignee_id
+    LEFT JOIN users creator ON creator.id = t.created_by";
+$listWhere = [];
+$listParams = [];
+if ($fromDate !== '') {
+    $listWhere[] = 't.due_date >= ?';
+    $listParams[] = $fromDate . ' 00:00:00';
+}
+if ($toDate !== '') {
+    $listWhere[] = 't.due_date <= ?';
+    $listParams[] = $toDate . ' 23:59:59';
+}
+if ($listWhere) $listSql .= ' WHERE ' . implode(' AND ', $listWhere);
+$listSql .= ' ORDER BY t.due_date IS NULL, t.due_date ASC';
+$listStmt = $pdo->prepare($listSql);
+$listStmt->execute($listParams);
+$allTasks = $listStmt->fetchAll();
 ?>
 <div class="card">
   <h3>Assign a task</h3>
@@ -111,6 +138,38 @@ if (($_GET['assigned'] ?? '') === '1') {
     </div>
     <button class="btn" type="submit" name="assign_task">Assign task</button>
   </form>
+</div>
+
+<div class="card">
+  <h3>All tasks</h3>
+  <form method="get" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px;">
+    <div>
+      <label style="display:block;font-size:12px;color:#777;">From</label>
+      <input type="date" name="from_date" value="<?= h($fromDate) ?>">
+    </div>
+    <div>
+      <label style="display:block;font-size:12px;color:#777;">To</label>
+      <input type="date" name="to_date" value="<?= h($toDate) ?>">
+    </div>
+    <button class="btn" type="submit">Filter</button>
+    <?php if ($fromDate !== '' || $toDate !== ''): ?>
+      <a href="/assign_task.php" class="btn" style="background:#888;">Clear</a>
+    <?php endif; ?>
+  </form>
+  <table>
+    <tr><th>Title</th><th>Project</th><th>Assigned to</th><th>Assigned by</th><th>Status</th><th>Due</th></tr>
+    <?php if (!$allTasks): ?><tr><td colspan="6">No tasks in this range.</td></tr><?php endif; ?>
+    <?php foreach ($allTasks as $t): ?>
+      <tr>
+        <td><a href="/task_view.php?id=<?= (int)$t['id'] ?>"><?= h($t['title']) ?></a></td>
+        <td><?= h($t['project_name']) ?></td>
+        <td><?= h($t['assignee_name'] ?? 'Unassigned') ?></td>
+        <td><?= h($t['creator_name'] ?? '—') ?></td>
+        <td><span class="badge badge-<?= h(status_badge_class($t['status'])) ?>"><?= h(status_label($t['status'])) ?></span></td>
+        <td><?= $t['due_date'] ? h(date('d M, H:i', strtotime($t['due_date']))) : '—' ?></td>
+      </tr>
+    <?php endforeach; ?>
+  </table>
 </div>
 <?php
 
