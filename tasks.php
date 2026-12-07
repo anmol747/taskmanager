@@ -41,6 +41,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_task'])) {
     $taskCode = $projectCode . '-' . (100 + $n);
 
     $description = sanitize_rich_text($_POST['description'] ?? '');
+    $dueDate = !empty($_POST['due_date']) ? date('Y-m-d H:i:s', strtotime($_POST['due_date'])) : null;
 
     $stmt = $pdo->prepare('INSERT INTO tasks (task_code, project_id, title, description, assignee_id, priority, task_type, due_date, created_by) VALUES (?,?,?,?,?,?,?,?,?)');
     $stmt->execute([
@@ -51,12 +52,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_task'])) {
         $newAssignee,
         $_POST['priority'],
         'other',
-        null,
+        $dueDate,
         $u['id'],
     ]);
     $newTaskId = $pdo->lastInsertId();
 
     save_task_attachment($newTaskId, 'attachment', $u['id']);
+
+    if ($newAssignee) {
+        notify_user($newAssignee, $newTaskId, $u['name'] . ' assigned you "' . trim($_POST['title']) . '".', $u['id'], 'my_tasks');
+    }
 
     header('Location: /tasks.php?project_id=' . $projectId);
     exit;
@@ -83,6 +88,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['reassign_task'])) {
 
     $log = $pdo->prepare('INSERT INTO activity_logs (task_id, user_id, action, old_value, new_value) VALUES (?,?,?,?,?)');
     $log->execute([$taskId, $u['id'], 'reassigned', $oldRow['old_name'] ?? 'Unassigned', $newNameVal]);
+
+    notify_user($newAssignee, $taskId, $u['name'] . ' reassigned a task to you.', $u['id'], 'my_tasks');
 
     $note = trim($_POST['reassign_comment'] ?? '');
     if ($note !== '') {
@@ -136,6 +143,10 @@ $tasks = $pdo->query($sql)->fetchAll();
       <div>
         <label>Priority</label>
         <select name="priority"><option value="medium">Medium</option><option value="urgent">Urgent</option><option value="high">High</option><option value="low">Low</option></select>
+      </div>
+      <div>
+        <label>Deadline (date &amp; time)</label>
+        <input type="datetime-local" name="due_date">
       </div>
     </div>
     <label>Description &mdash; what to do</label>
