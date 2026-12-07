@@ -58,6 +58,75 @@ if (is_founder_or_hr($u)) {
         JOIN users u ON u.id = al.user_id
         JOIN tasks t ON t.id = al.task_id
         ORDER BY al.created_at DESC LIMIT 10")->fetchAll();
+
+    // Analytics charts - all scoped to this date range (default: last 30 days),
+    // driven entirely by real task/activity data, not sample numbers.
+    $chartFrom = trim($_GET['chart_from'] ?? '');
+    $chartTo = trim($_GET['chart_to'] ?? '');
+    if ($chartFrom === '' && $chartTo === '') {
+        $chartFrom = date('Y-m-d', strtotime('-29 days'));
+        $chartTo = date('Y-m-d');
+    }
+    $rangeStart = ($chartFrom !== '' ? $chartFrom : '2000-01-01') . ' 00:00:00';
+    $rangeEnd = ($chartTo !== '' ? $chartTo : date('Y-m-d')) . ' 23:59:59';
+
+    // 1. Completion trend - tasks marked Complete per day in range.
+    $trendStmt = $pdo->prepare("SELECT DATE(al.created_at) d, COUNT(*) c
+        FROM activity_logs al
+        WHERE al.action = 'status_changed' AND al.new_value = 'done'
+          AND al.created_at BETWEEN ? AND ?
+        GROUP BY DATE(al.created_at) ORDER BY d");
+    $trendStmt->execute([$rangeStart, $rangeEnd]);
+    $trendRows = $trendStmt->fetchAll(PDO::FETCH_KEY_PAIR);
+    $trendLabels = [];
+    $trendData = [];
+    $cursor = strtotime($chartFrom !== '' ? $chartFrom : date('Y-m-d', strtotime($rangeStart)));
+    $endTs = strtotime($chartTo !== '' ? $chartTo : date('Y-m-d', strtotime($rangeEnd)));
+    while ($cursor <= $endTs) {
+        $key = date('Y-m-d', $cursor);
+        $trendLabels[] = date('d M', $cursor);
+        $trendData[] = (int)($trendRows[$key] ?? 0);
+        $cursor = strtotime('+1 day', $cursor);
+    }
+
+    // 2. Workload per person - tasks due in range, by status.
+    $workloadStmt = $pdo->prepare("SELECT u.name, t.status
+        FROM tasks t JOIN users u ON u.id = t.assignee_id
+        WHERE u.active = 1 AND t.due_date BETWEEN ? AND ?");
+    $workloadStmt->execute([$rangeStart, $rangeEnd]);
+    $workload = [];
+    foreach ($workloadStmt->fetchAll() as $row) {
+        $name = $row['name'];
+        if (!isset($workload[$name])) $workload[$name] = ['Pending' => 0, 'Processing' => 0, 'Complete' => 0];
+        $label = status_label($row['status']);
+        if (isset($workload[$name][$label])) $workload[$name][$label]++;
+    }
+    uasort($workload, fn($a, $b) => array_sum($b) <=> array_sum($a));
+    $workload = array_slice($workload, 0, 10, true);
+
+    // 3. On-time completion rate per person - among tasks completed in range.
+    $onTimeStmt = $pdo->prepare("SELECT u.name,
+        SUM(CASE WHEN t.due_date IS NULL OR completed.completed_at <= t.due_date THEN 1 ELSE 0 END) AS on_time,
+        COUNT(*) AS total
+        FROM tasks t
+        JOIN users u ON u.id = t.assignee_id
+        JOIN (SELECT task_id, MAX(created_at) completed_at FROM activity_logs
+              WHERE action = 'status_changed' AND new_value = 'done' GROUP BY task_id) completed
+          ON completed.task_id = t.id
+        WHERE u.active = 1 AND completed.completed_at BETWEEN ? AND ?
+        GROUP BY u.id, u.name
+        ORDER BY total DESC LIMIT 10");
+    $onTimeStmt->execute([$rangeStart, $rangeEnd]);
+    $onTimeRows = $onTimeStmt->fetchAll();
+
+    // 4. Status breakdown - tasks due in range, by status, company-wide.
+    $rangeStatusStmt = $pdo->prepare("SELECT status, COUNT(*) c FROM tasks WHERE due_date BETWEEN ? AND ? GROUP BY status");
+    $rangeStatusStmt->execute([$rangeStart, $rangeEnd]);
+    $rangeStatusCounts = ['Pending' => 0, 'Processing' => 0, 'Complete' => 0];
+    foreach ($rangeStatusStmt->fetchAll() as $row) {
+        $label = status_label($row['status']);
+        if (isset($rangeStatusCounts[$label])) $rangeStatusCounts[$label] += (int)$row['c'];
+    }
 }
 ?>
 
@@ -92,6 +161,98 @@ if (is_founder_or_hr($u)) {
     <?php if (!$deptRows): ?><tr><td colspan="4">No departments yet.</td></tr><?php endif; ?>
   </table>
 </div>
+
+<div class="card">
+  <h3>Analytics</h3>
+  <form method="get" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px;">
+    <div style="display:flex;flex-direction:column;gap:4px;">
+      <label style="font-size:12px;color:#777;">From</label>
+      <input type="date" name="chart_from" value="<?= h($chartFrom) ?>" style="width:auto;margin-bottom:0;">
+    </div>
+    <div style="display:flex;flex-direction:column;gap:4px;">
+      <label style="font-size:12px;color:#777;">To</label>
+      <input type="date" name="chart_to" value="<?= h($chartTo) ?>" style="width:auto;margin-bottom:0;">
+    </div>
+    <button class="btn" type="submit" style="margin-top:20px;">Filter</button>
+  </form>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+    <div>
+      <p style="font-size:13px;color:#777;margin:0 0 6px;">Completion trend</p>
+      <div style="position:relative;width:100%;height:220px;">
+        <canvas id="trendChart" role="img" aria-label="Line chart of tasks completed per day in the selected range"></canvas>
+      </div>
+    </div>
+    <div>
+      <p style="font-size:13px;color:#777;margin:0 0 6px;">Workload by person (due in range)</p>
+      <div style="position:relative;width:100%;height:220px;">
+        <canvas id="workloadChart" role="img" aria-label="Stacked bar chart of each person's active, processing and complete tasks due in the range"></canvas>
+      </div>
+    </div>
+    <div>
+      <p style="font-size:13px;color:#777;margin:0 0 6px;">On-time completion rate</p>
+      <div style="position:relative;width:100%;height:220px;">
+        <canvas id="onTimeChart" role="img" aria-label="Bar chart of each person's percentage of tasks completed on or before the deadline"></canvas>
+      </div>
+    </div>
+    <div>
+      <p style="font-size:13px;color:#777;margin:0 0 6px;">Status breakdown (due in range)</p>
+      <div style="position:relative;width:100%;height:220px;">
+        <canvas id="statusChart" role="img" aria-label="Donut chart of pending, processing and complete tasks due in the range"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js" defer></script>
+<script defer>
+document.addEventListener('DOMContentLoaded', function () {
+  new Chart(document.getElementById('trendChart'), {
+    type: 'line',
+    data: {
+      labels: <?= json_encode($trendLabels) ?>,
+      datasets: [{ data: <?= json_encode($trendData) ?>, borderColor: '#257de0', backgroundColor: 'rgba(37,125,224,0.1)', fill: true, tension: 0.3, pointRadius: 0, borderWidth: 2 }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+      scales: { x: { ticks: { maxTicksLimit: 8 }, grid: { display: false } }, y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+  });
+
+  new Chart(document.getElementById('workloadChart'), {
+    type: 'bar',
+    data: {
+      labels: <?= json_encode(array_keys($workload)) ?>,
+      datasets: [
+        { label: 'Active', data: <?= json_encode(array_column($workload, 'Pending')) ?>, backgroundColor: '#f2a600' },
+        { label: 'Processing', data: <?= json_encode(array_column($workload, 'Processing')) ?>, backgroundColor: '#257de0' },
+        { label: 'Complete', data: <?= json_encode(array_column($workload, 'Complete')) ?>, backgroundColor: '#00b894' }
+      ]
+    },
+    options: { responsive: true, maintainAspectRatio: false,
+      scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true, ticks: { stepSize: 1 } } },
+      plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } } }
+  });
+
+  new Chart(document.getElementById('onTimeChart'), {
+    type: 'bar',
+    data: {
+      labels: <?= json_encode(array_column($onTimeRows, 'name')) ?>,
+      datasets: [{ data: <?= json_encode(array_map(fn($r) => $r['total'] > 0 ? round($r['on_time'] / $r['total'] * 100) : 0, $onTimeRows)) ?>, backgroundColor: '#f47230' }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false },
+      tooltip: { callbacks: { label: (ctx) => ctx.parsed.y + '% on time' } } },
+      scales: { y: { beginAtZero: true, max: 100, ticks: { callback: (v) => v + '%' } } } }
+  });
+
+  new Chart(document.getElementById('statusChart'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Pending', 'Processing', 'Complete'],
+      datasets: [{ data: <?= json_encode(array_values($rangeStatusCounts)) ?>, backgroundColor: ['#f2a600', '#257de0', '#00b894'] }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } } }
+  });
+});
+</script>
 
 <div class="card">
   <h3>Recent activity</h3>
