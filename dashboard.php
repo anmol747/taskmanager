@@ -5,6 +5,99 @@ require_once __DIR__ . '/includes/layout_top.php';
 
 $u = current_user();
 
+// Shared analytics fetcher - one set of queries used by every dashboard's
+// chart section. Pass $employeeId to scope to one person, or $departmentId
+// to scope to everyone in a department; leaving both 0 means company-wide.
+function fetch_analytics_data(PDO $pdo, string $fromDate, string $toDate, int $employeeId = 0, int $departmentId = 0): array {
+    $rangeStart = $fromDate . ' 00:00:00';
+    $rangeEnd = $toDate . ' 23:59:59';
+
+    // 1. Completion trend - tasks marked Complete per day in range.
+    $trendSql = "SELECT DATE(al.created_at) d, COUNT(*) c
+        FROM activity_logs al JOIN tasks t ON t.id = al.task_id
+        LEFT JOIN users u2 ON u2.id = t.assignee_id
+        WHERE al.action = 'status_changed' AND al.new_value = 'done'
+          AND al.created_at BETWEEN ? AND ?";
+    $trendParams = [$rangeStart, $rangeEnd];
+    if ($employeeId) { $trendSql .= ' AND t.assignee_id = ?'; $trendParams[] = $employeeId; }
+    elseif ($departmentId) { $trendSql .= ' AND u2.department_id = ?'; $trendParams[] = $departmentId; }
+    $trendSql .= ' GROUP BY DATE(al.created_at) ORDER BY d';
+    $trendStmt = $pdo->prepare($trendSql);
+    $trendStmt->execute($trendParams);
+    $trendRows = $trendStmt->fetchAll(PDO::FETCH_KEY_PAIR);
+    $trendLabels = [];
+    $trendData = [];
+    $cursor = strtotime($fromDate);
+    $endTs = strtotime($toDate);
+    while ($cursor <= $endTs) {
+        $key = date('Y-m-d', $cursor);
+        $trendLabels[] = date('d M', $cursor);
+        $trendData[] = (int)($trendRows[$key] ?? 0);
+        $cursor = strtotime('+1 day', $cursor);
+    }
+
+    // 2. Workload per person - tasks due in range, by status. Scoped to one
+    // employee this naturally comes back as that person's single bar.
+    $workloadSql = "SELECT u.name, t.status
+        FROM tasks t JOIN users u ON u.id = t.assignee_id
+        WHERE u.active = 1 AND t.due_date BETWEEN ? AND ?";
+    $workloadParams = [$rangeStart, $rangeEnd];
+    if ($employeeId) { $workloadSql .= ' AND u.id = ?'; $workloadParams[] = $employeeId; }
+    elseif ($departmentId) { $workloadSql .= ' AND u.department_id = ?'; $workloadParams[] = $departmentId; }
+    $workloadStmt = $pdo->prepare($workloadSql);
+    $workloadStmt->execute($workloadParams);
+    $workload = [];
+    foreach ($workloadStmt->fetchAll() as $row) {
+        $name = $row['name'];
+        if (!isset($workload[$name])) $workload[$name] = ['Pending' => 0, 'Processing' => 0, 'Complete' => 0];
+        $label = status_label($row['status']);
+        if (isset($workload[$name][$label])) $workload[$name][$label]++;
+    }
+    uasort($workload, fn($a, $b) => array_sum($b) <=> array_sum($a));
+    $workload = array_slice($workload, 0, 10, true);
+
+    // 3. On-time completion rate per person - among tasks completed in range.
+    $onTimeSql = "SELECT u.name,
+        SUM(CASE WHEN t.due_date IS NULL OR completed.completed_at <= t.due_date THEN 1 ELSE 0 END) AS on_time,
+        COUNT(*) AS total
+        FROM tasks t
+        JOIN users u ON u.id = t.assignee_id
+        JOIN (SELECT task_id, MAX(created_at) completed_at FROM activity_logs
+              WHERE action = 'status_changed' AND new_value = 'done' GROUP BY task_id) completed
+          ON completed.task_id = t.id
+        WHERE u.active = 1 AND completed.completed_at BETWEEN ? AND ?";
+    $onTimeParams = [$rangeStart, $rangeEnd];
+    if ($employeeId) { $onTimeSql .= ' AND u.id = ?'; $onTimeParams[] = $employeeId; }
+    elseif ($departmentId) { $onTimeSql .= ' AND u.department_id = ?'; $onTimeParams[] = $departmentId; }
+    $onTimeSql .= ' GROUP BY u.id, u.name ORDER BY total DESC LIMIT 10';
+    $onTimeStmt = $pdo->prepare($onTimeSql);
+    $onTimeStmt->execute($onTimeParams);
+    $onTimeRows = $onTimeStmt->fetchAll();
+
+    // 4. Status breakdown - tasks due in range, by status.
+    $rangeStatusSql = "SELECT t.status, COUNT(*) c FROM tasks t LEFT JOIN users u ON u.id = t.assignee_id
+        WHERE t.due_date BETWEEN ? AND ?";
+    $rangeStatusParams = [$rangeStart, $rangeEnd];
+    if ($employeeId) { $rangeStatusSql .= ' AND t.assignee_id = ?'; $rangeStatusParams[] = $employeeId; }
+    elseif ($departmentId) { $rangeStatusSql .= ' AND u.department_id = ?'; $rangeStatusParams[] = $departmentId; }
+    $rangeStatusSql .= ' GROUP BY t.status';
+    $rangeStatusStmt = $pdo->prepare($rangeStatusSql);
+    $rangeStatusStmt->execute($rangeStatusParams);
+    $rangeStatusCounts = ['Pending' => 0, 'Processing' => 0, 'Complete' => 0];
+    foreach ($rangeStatusStmt->fetchAll() as $row) {
+        $label = status_label($row['status']);
+        if (isset($rangeStatusCounts[$label])) $rangeStatusCounts[$label] += (int)$row['c'];
+    }
+
+    return [
+        'trendLabels' => $trendLabels,
+        'trendData' => $trendData,
+        'workload' => $workload,
+        'onTimeRows' => $onTimeRows,
+        'statusCounts' => $rangeStatusCounts,
+    ];
+}
+
 $projectCount = $pdo->query('SELECT COUNT(*) c FROM projects WHERE status = "active"')->fetch()['c'];
 
 if (is_founder_or_hr($u)) {
@@ -58,97 +151,55 @@ if (is_founder_or_hr($u)) {
         JOIN users u ON u.id = al.user_id
         JOIN tasks t ON t.id = al.task_id
         ORDER BY al.created_at DESC LIMIT 10")->fetchAll();
+}
 
-    // Analytics charts - all scoped to this date range (default: last 30 days),
-    // driven entirely by real task/activity data, not sample numbers.
-    $chartFrom = trim($_GET['chart_from'] ?? '');
-    $chartTo = trim($_GET['chart_to'] ?? '');
-    if ($chartFrom === '' && $chartTo === '') {
-        $chartFrom = date('Y-m-d', strtotime('-29 days'));
-        $chartTo = date('Y-m-d');
-    }
-    $rangeStart = ($chartFrom !== '' ? $chartFrom : '2000-01-01') . ' 00:00:00';
-    $rangeEnd = ($chartTo !== '' ? $chartTo : date('Y-m-d')) . ' 23:59:59';
+// Analytics - every dashboard gets a chart section. Founder/HR and Team
+// Leads get the date-range and employee filters so they can track
+// individual work status; everyone else just sees their own work for the
+// last 30 days, with no filter controls.
+$canFilterAnalytics = is_founder_or_hr($u) || is_lead($u);
 
-    // Optional: view one employee's own Analytics instead of the whole
-    // company. Empty/"" means "All employees" (the default, unchanged
-    // behaviour).
+$employees = [];
+$scopeDepartmentId = 0;
+if (is_founder_or_hr($u)) {
     $employees = $pdo->query('SELECT id, name FROM users WHERE active = 1 ORDER BY name')->fetchAll();
+} elseif (is_lead($u)) {
+    $stmt = $pdo->prepare('SELECT id, name FROM users WHERE active = 1 AND department_id = ? ORDER BY name');
+    $stmt->execute([$u['department_id']]);
+    $employees = $stmt->fetchAll();
+    $scopeDepartmentId = (int)$u['department_id'];
+}
+
+$chartFrom = trim($_GET['chart_from'] ?? '');
+$chartTo = trim($_GET['chart_to'] ?? '');
+if ($chartFrom === '' && $chartTo === '') {
+    $chartFrom = date('Y-m-d', strtotime('-29 days'));
+    $chartTo = date('Y-m-d');
+}
+
+if ($canFilterAnalytics) {
     $employeeId = (int)($_GET['employee_id'] ?? 0);
     if ($employeeId && !in_array($employeeId, array_column($employees, 'id'), true)) {
         $employeeId = 0;
     }
+} else {
+    $employeeId = (int)$u['id'];
+}
 
-    // 1. Completion trend - tasks marked Complete per day in range.
-    $trendSql = "SELECT DATE(al.created_at) d, COUNT(*) c
-        FROM activity_logs al JOIN tasks t ON t.id = al.task_id
-        WHERE al.action = 'status_changed' AND al.new_value = 'done'
-          AND al.created_at BETWEEN ? AND ?";
-    $trendParams = [$rangeStart, $rangeEnd];
-    if ($employeeId) { $trendSql .= ' AND t.assignee_id = ?'; $trendParams[] = $employeeId; }
-    $trendSql .= ' GROUP BY DATE(al.created_at) ORDER BY d';
-    $trendStmt = $pdo->prepare($trendSql);
-    $trendStmt->execute($trendParams);
-    $trendRows = $trendStmt->fetchAll(PDO::FETCH_KEY_PAIR);
-    $trendLabels = [];
-    $trendData = [];
-    $cursor = strtotime($chartFrom !== '' ? $chartFrom : date('Y-m-d', strtotime($rangeStart)));
-    $endTs = strtotime($chartTo !== '' ? $chartTo : date('Y-m-d', strtotime($rangeEnd)));
-    while ($cursor <= $endTs) {
-        $key = date('Y-m-d', $cursor);
-        $trendLabels[] = date('d M', $cursor);
-        $trendData[] = (int)($trendRows[$key] ?? 0);
-        $cursor = strtotime('+1 day', $cursor);
-    }
+$analytics = fetch_analytics_data(
+    $pdo,
+    $chartFrom ?: '2000-01-01',
+    $chartTo ?: date('Y-m-d'),
+    $employeeId,
+    $employeeId ? 0 : $scopeDepartmentId
+);
 
-    // 2. Workload per person - tasks due in range, by status.
-    $workloadSql = "SELECT u.name, t.status
-        FROM tasks t JOIN users u ON u.id = t.assignee_id
-        WHERE u.active = 1 AND t.due_date BETWEEN ? AND ?";
-    $workloadParams = [$rangeStart, $rangeEnd];
-    if ($employeeId) { $workloadSql .= ' AND u.id = ?'; $workloadParams[] = $employeeId; }
-    $workloadStmt = $pdo->prepare($workloadSql);
-    $workloadStmt->execute($workloadParams);
-    $workload = [];
-    foreach ($workloadStmt->fetchAll() as $row) {
-        $name = $row['name'];
-        if (!isset($workload[$name])) $workload[$name] = ['Pending' => 0, 'Processing' => 0, 'Complete' => 0];
-        $label = status_label($row['status']);
-        if (isset($workload[$name][$label])) $workload[$name][$label]++;
-    }
-    uasort($workload, fn($a, $b) => array_sum($b) <=> array_sum($a));
-    $workload = array_slice($workload, 0, 10, true);
-
-    // 3. On-time completion rate per person - among tasks completed in range.
-    $onTimeSql = "SELECT u.name,
-        SUM(CASE WHEN t.due_date IS NULL OR completed.completed_at <= t.due_date THEN 1 ELSE 0 END) AS on_time,
-        COUNT(*) AS total
-        FROM tasks t
-        JOIN users u ON u.id = t.assignee_id
-        JOIN (SELECT task_id, MAX(created_at) completed_at FROM activity_logs
-              WHERE action = 'status_changed' AND new_value = 'done' GROUP BY task_id) completed
-          ON completed.task_id = t.id
-        WHERE u.active = 1 AND completed.completed_at BETWEEN ? AND ?";
-    $onTimeParams = [$rangeStart, $rangeEnd];
-    if ($employeeId) { $onTimeSql .= ' AND u.id = ?'; $onTimeParams[] = $employeeId; }
-    $onTimeSql .= ' GROUP BY u.id, u.name ORDER BY total DESC LIMIT 10';
-    $onTimeStmt = $pdo->prepare($onTimeSql);
-    $onTimeStmt->execute($onTimeParams);
-    $onTimeRows = $onTimeStmt->fetchAll();
-
-    // 4. Status breakdown - tasks due in range, by status (company-wide, or
-    // just the selected employee's own tasks).
-    $rangeStatusSql = "SELECT status, COUNT(*) c FROM tasks WHERE due_date BETWEEN ? AND ?";
-    $rangeStatusParams = [$rangeStart, $rangeEnd];
-    if ($employeeId) { $rangeStatusSql .= ' AND assignee_id = ?'; $rangeStatusParams[] = $employeeId; }
-    $rangeStatusSql .= ' GROUP BY status';
-    $rangeStatusStmt = $pdo->prepare($rangeStatusSql);
-    $rangeStatusStmt->execute($rangeStatusParams);
-    $rangeStatusCounts = ['Pending' => 0, 'Processing' => 0, 'Complete' => 0];
-    foreach ($rangeStatusStmt->fetchAll() as $row) {
-        $label = status_label($row['status']);
-        if (isset($rangeStatusCounts[$label])) $rangeStatusCounts[$label] += (int)$row['c'];
-    }
+$analyticsScopeLabel = '';
+if ($employeeId) {
+    $idx = array_search($employeeId, array_column($employees, 'id'));
+    if ($idx !== false) $analyticsScopeLabel = ' - ' . $employees[$idx]['name'];
+} elseif ($canFilterAnalytics && is_lead($u) && !is_founder_or_hr($u)) {
+    $analyticsScopeLabel = ' - Your team';
 }
 ?>
 
@@ -167,9 +218,11 @@ if (is_founder_or_hr($u)) {
   <div class="stat-box"><strong><?= $statusCounts['Processing'] ?></strong><small>Processing company-wide</small></div>
   <div class="stat-box"><strong><?= $statusCounts['Complete'] ?></strong><small>Complete company-wide</small></div>
 </div>
+<?php endif; ?>
 
 <div class="card">
-  <h3>Analytics</h3>
+  <h3><?= $canFilterAnalytics ? 'Analytics' : 'Your work' ?></h3>
+  <?php if ($canFilterAnalytics): ?>
   <form method="get" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px;">
     <div style="display:flex;flex-direction:column;gap:4px;">
       <label style="font-size:12px;color:#777;">From</label>
@@ -190,30 +243,30 @@ if (is_founder_or_hr($u)) {
     </div>
     <button class="btn" type="submit" style="margin-top:20px;">Filter</button>
   </form>
-
+  <?php endif; ?>
 </div>
 
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px;">
   <div class="card" style="margin-bottom:0;">
-    <h3 style="font-size:14px;margin:0 0 10px;">Completion trend<?= $employeeId ? ' - ' . h($employees[array_search($employeeId, array_column($employees, 'id'))]['name']) : '' ?></h3>
+    <h3 style="font-size:14px;margin:0 0 10px;">Completion trend<?= h($analyticsScopeLabel) ?></h3>
     <div style="position:relative;width:100%;height:220px;">
       <canvas id="trendChart" role="img" aria-label="Line chart of tasks completed per day in the selected range"></canvas>
     </div>
   </div>
   <div class="card" style="margin-bottom:0;">
-    <h3 style="font-size:14px;margin:0 0 10px;"><?= $employeeId ? 'Workload (due in range)' : 'Workload by person (due in range)' ?></h3>
+    <h3 style="font-size:14px;margin:0 0 10px;">Workload (due in range)<?= h($analyticsScopeLabel) ?></h3>
     <div style="position:relative;width:100%;height:220px;">
-      <canvas id="workloadChart" role="img" aria-label="Stacked bar chart of each person's active, processing and complete tasks due in the range"></canvas>
+      <canvas id="workloadChart" role="img" aria-label="Stacked bar chart of active, processing and complete tasks due in the range"></canvas>
     </div>
   </div>
   <div class="card" style="margin-bottom:0;">
-    <h3 style="font-size:14px;margin:0 0 10px;">On-time completion rate</h3>
+    <h3 style="font-size:14px;margin:0 0 10px;">On-time completion rate<?= h($analyticsScopeLabel) ?></h3>
     <div style="position:relative;width:100%;height:220px;">
-      <canvas id="onTimeChart" role="img" aria-label="Bar chart of each person's percentage of tasks completed on or before the deadline"></canvas>
+      <canvas id="onTimeChart" role="img" aria-label="Bar chart of percentage of tasks completed on or before the deadline"></canvas>
     </div>
   </div>
   <div class="card" style="margin-bottom:0;">
-    <h3 style="font-size:14px;margin:0 0 10px;">Status breakdown (due in range)<?= $employeeId ? ' - ' . h($employees[array_search($employeeId, array_column($employees, 'id'))]['name']) : '' ?></h3>
+    <h3 style="font-size:14px;margin:0 0 10px;">Status breakdown (due in range)<?= h($analyticsScopeLabel) ?></h3>
     <div style="position:relative;width:100%;height:220px;">
       <canvas id="statusChart" role="img" aria-label="Donut chart of pending, processing and complete tasks due in the range"></canvas>
     </div>
@@ -226,8 +279,8 @@ document.addEventListener('DOMContentLoaded', function () {
   new Chart(document.getElementById('trendChart'), {
     type: 'line',
     data: {
-      labels: <?= json_encode($trendLabels) ?>,
-      datasets: [{ data: <?= json_encode($trendData) ?>, borderColor: '#257de0', backgroundColor: 'rgba(37,125,224,0.1)', fill: true, tension: 0.3, pointRadius: 0, borderWidth: 2 }]
+      labels: <?= json_encode($analytics['trendLabels']) ?>,
+      datasets: [{ data: <?= json_encode($analytics['trendData']) ?>, borderColor: '#257de0', backgroundColor: 'rgba(37,125,224,0.1)', fill: true, tension: 0.3, pointRadius: 0, borderWidth: 2 }]
     },
     options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
       scales: { x: { ticks: { maxTicksLimit: 8 }, grid: { display: false } }, y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
@@ -236,11 +289,11 @@ document.addEventListener('DOMContentLoaded', function () {
   new Chart(document.getElementById('workloadChart'), {
     type: 'bar',
     data: {
-      labels: <?= json_encode(array_keys($workload)) ?>,
+      labels: <?= json_encode(array_keys($analytics['workload'])) ?>,
       datasets: [
-        { label: 'Active', data: <?= json_encode(array_column($workload, 'Pending')) ?>, backgroundColor: '#f2a600' },
-        { label: 'Processing', data: <?= json_encode(array_column($workload, 'Processing')) ?>, backgroundColor: '#257de0' },
-        { label: 'Complete', data: <?= json_encode(array_column($workload, 'Complete')) ?>, backgroundColor: '#00b894' }
+        { label: 'Active', data: <?= json_encode(array_column($analytics['workload'], 'Pending')) ?>, backgroundColor: '#f2a600' },
+        { label: 'Processing', data: <?= json_encode(array_column($analytics['workload'], 'Processing')) ?>, backgroundColor: '#257de0' },
+        { label: 'Complete', data: <?= json_encode(array_column($analytics['workload'], 'Complete')) ?>, backgroundColor: '#00b894' }
       ]
     },
     options: { responsive: true, maintainAspectRatio: false,
@@ -251,8 +304,8 @@ document.addEventListener('DOMContentLoaded', function () {
   new Chart(document.getElementById('onTimeChart'), {
     type: 'bar',
     data: {
-      labels: <?= json_encode(array_column($onTimeRows, 'name')) ?>,
-      datasets: [{ data: <?= json_encode(array_map(fn($r) => $r['total'] > 0 ? round($r['on_time'] / $r['total'] * 100) : 0, $onTimeRows)) ?>, backgroundColor: '#f47230' }]
+      labels: <?= json_encode(array_column($analytics['onTimeRows'], 'name')) ?>,
+      datasets: [{ data: <?= json_encode(array_map(fn($r) => $r['total'] > 0 ? round($r['on_time'] / $r['total'] * 100) : 0, $analytics['onTimeRows'])) ?>, backgroundColor: '#f47230' }]
     },
     options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false },
       tooltip: { callbacks: { label: (ctx) => ctx.parsed.y + '% on time' } } },
@@ -263,13 +316,14 @@ document.addEventListener('DOMContentLoaded', function () {
     type: 'doughnut',
     data: {
       labels: ['Pending', 'Processing', 'Complete'],
-      datasets: [{ data: <?= json_encode(array_values($rangeStatusCounts)) ?>, backgroundColor: ['#f2a600', '#257de0', '#00b894'] }]
+      datasets: [{ data: <?= json_encode(array_values($analytics['statusCounts'])) ?>, backgroundColor: ['#f2a600', '#257de0', '#00b894'] }]
     },
     options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } } }
   });
 });
 </script>
 
+<?php if (is_founder_or_hr($u)): ?>
 <div class="card">
   <h3>Departments overview</h3>
   <table>
