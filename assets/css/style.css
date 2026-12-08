@@ -11,9 +11,9 @@
      maroon (not Tallo's teal) — --teal below is an alias to the brand
      maroon/deep-maroon tokens so every "accent" rule added for the Tallo
      restyle renders in brand color. */
-  --mint-sidebar: #E8F1EA;
-  --mint-sidebar-border: #D7E6DA;
-  --mint-hover: #DCEBE0;
+  --mint-sidebar: #FCF5EA;
+  --mint-sidebar-border: #EDE2D2;
+  --mint-hover: #F5EADA;
   --teal: #7B1315;
   --teal-dark: #55090B;
   --sidebar-text: #6b6560;
