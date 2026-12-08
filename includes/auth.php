@@ -207,3 +207,19 @@ function save_task_attachment($taskId, $fileField, $uploaderId) {
     $stmt->execute([$taskId, $origName, $storedName, $uploaderId]);
     return true;
 }
+
+// Self-healing: create the attendance table the first time it's needed,
+// so this feature doesn't require a manual schema.sql re-import on the live DB.
+function ensure_attendance_table() {
+    global $pdo;
+    $pdo->exec("CREATE TABLE IF NOT EXISTS attendance (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NOT NULL,
+        date DATE NOT NULL,
+        clock_in DATETIME DEFAULT NULL,
+        clock_out DATETIME DEFAULT NULL,
+        mode ENUM('office','remote') NOT NULL DEFAULT 'office',
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY uniq_user_date (user_id, date)
+    )");
+}

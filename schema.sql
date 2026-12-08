@@ -113,3 +113,16 @@ INSERT INTO departments (name) VALUES ('SEO'), ('Development'), ('Design'), ('Ad
 -- Password below is: ChangeMe123!
 INSERT INTO users (name, email, password_hash, role, designation) VALUES
 ('Sanjay Ananda', 'admin@oddtusk.com', '$2y$10$a8Uwh8BhbsxCEKCi/T4dROq9Ai5SIgjE4CEXPrxW.KiR22MWNHFbW', 'admin', 'Founder & CEO');
+
+-- Attendance (clock in/out) — one row per user per day.
+CREATE TABLE attendance (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  date DATE NOT NULL,
+  clock_in DATETIME DEFAULT NULL,
+  clock_out DATETIME DEFAULT NULL,
+  mode ENUM('office','remote') NOT NULL DEFAULT 'office',
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uniq_user_date (user_id, date),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);

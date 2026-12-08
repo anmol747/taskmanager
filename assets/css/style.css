@@ -518,3 +518,7 @@ label { font-size: 13px; color: var(--charcoal); display: block; margin-bottom: 
   font-weight: bold;
   line-height: 1;
 }
+
+.attendance-clockin-btn { margin-top: 10px; }
+.attendance-clockout-btn { background: var(--charcoal); }
+.attendance-clockout-btn:hover { background: var(--deep-maroon); }
