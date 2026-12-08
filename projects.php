@@ -1,7 +1,10 @@
 <?php
 $page_title = 'Projects';
 $active = 'projects';
-require_once __DIR__ . '/includes/layout_top.php';
+// Auth + POST handling run before layout_top.php (which echoes the page
+// shell) so any header('Location: ...') redirect below can still be sent.
+require_once __DIR__ . '/includes/auth.php';
+require_login();
 require_role(['admin', 'manager']);
 
 // Auto-generates a unique numeric project code (001, 002, ...), so the person
@@ -63,6 +66,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_project'])) {
     header('Location: /projects.php');
     exit;
 }
+
+require_once __DIR__ . '/includes/layout_top.php';
 
 $editProject = null;
 if (isset($_GET['edit'])) {

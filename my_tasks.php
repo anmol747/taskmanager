@@ -1,7 +1,10 @@
 <?php
 $page_title = 'My Tasks';
 $active = 'my_tasks';
-require_once __DIR__ . '/includes/layout_top.php';
+// Auth + POST handling run before layout_top.php (which echoes the page
+// shell) so any header('Location: ...') redirect below can still be sent.
+require_once __DIR__ . '/includes/auth.php';
+require_login();
 
 $u = current_user();
 
@@ -30,6 +33,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_status'])) {
     header('Location: /my_tasks.php');
     exit;
 }
+
+require_once __DIR__ . '/includes/layout_top.php';
 
 $stmt = $pdo->prepare('SELECT t.*, p.name AS project_name, creator.name AS creator_name,
     (SELECT COUNT(*) FROM attachments a WHERE a.task_id = t.id) AS attachment_count

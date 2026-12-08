@@ -1,7 +1,10 @@
 <?php
 $page_title = 'Team Tasks';
 $active = 'tasks';
-require_once __DIR__ . '/includes/layout_top.php';
+// Auth + POST handling run before layout_top.php (which echoes the page
+// shell) so any header('Location: ...') redirect below can still be sent.
+require_once __DIR__ . '/includes/auth.php';
+require_login();
 require_role(['admin', 'manager']);
 
 $u = current_user();
@@ -100,6 +103,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['reassign_task'])) {
     header('Location: ' . $_SERVER['HTTP_REFERER']);
     exit;
 }
+
+require_once __DIR__ . '/includes/layout_top.php';
 
 $sql = "SELECT t.*, p.name AS project_name, usr.name AS assignee_name, usr.department_id AS assignee_dept,
         creator.name AS creator_name

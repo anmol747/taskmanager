@@ -1,7 +1,10 @@
 <?php
 $page_title = 'Attendance';
 $active = 'attendance';
-require_once __DIR__ . '/includes/layout_top.php';
+// Auth + POST handling run before layout_top.php (which echoes the page
+// shell) so any header('Location: ...') redirect below can still be sent.
+require_once __DIR__ . '/includes/auth.php';
+require_login();
 
 $u = current_user();
 ensure_attendance_table();
@@ -32,6 +35,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['clock_action'])) {
     header('Location: /attendance.php');
     exit;
 }
+
+require_once __DIR__ . '/includes/layout_top.php';
 
 // Today's row for the current user.
 $todayStmt = $pdo->prepare('SELECT * FROM attendance WHERE user_id = ? AND date = ?');

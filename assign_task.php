@@ -1,7 +1,10 @@
 <?php
 $page_title = 'Assign a Task';
 $active = 'assign_task';
-require_once __DIR__ . '/includes/layout_top.php';
+// Auth + POST handling run before layout_top.php (which echoes the page
+// shell) so any header('Location: ...') redirect below can still be sent.
+require_once __DIR__ . '/includes/auth.php';
+require_login();
 
 $u = current_user();
 
@@ -53,6 +56,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['assign_task'])) {
     header('Location: /assign_task.php?assigned=1');
     exit;
 }
+
+require_once __DIR__ . '/includes/layout_top.php';
 
 if (($_GET['assigned'] ?? '') === '1') {
     $assignSuccess = true;

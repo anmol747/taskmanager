@@ -1,7 +1,10 @@
 <?php
 $page_title = 'Time Tracking';
 $active = 'time_tracking';
-require_once __DIR__ . '/includes/layout_top.php';
+// Auth + POST handling run before layout_top.php (which echoes the page
+// shell) so any header('Location: ...') redirect below can still be sent.
+require_once __DIR__ . '/includes/auth.php';
+require_login();
 
 $u = current_user();
 ensure_time_entries_table();
@@ -108,6 +111,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['approve_entries']) &&
     header('Location: /time_tracking.php');
     exit;
 }
+
+require_once __DIR__ . '/includes/layout_top.php';
 
 if (($_GET['logged'] ?? '') === '1') {
     $ttSuccess = 'Time entry logged.';
