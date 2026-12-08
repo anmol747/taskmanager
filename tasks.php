@@ -63,7 +63,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_task'])) {
     save_task_attachment($newTaskId, 'attachment', $u['id']);
 
     if ($newAssignee) {
-        notify_user($newAssignee, $newTaskId, $u['name'] . ' assigned you "' . trim($_POST['title']) . '".', $u['id'], 'my_tasks');
+        notify_user($newAssignee, $newTaskId, $u['name'] . ' assigned you "' . trim($_POST['title']) . '".', $u['id'], 'my_tasks', true);
     }
 
     header('Location: /tasks.php?project_id=' . $projectId);
@@ -92,7 +92,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['reassign_task'])) {
     $log = $pdo->prepare('INSERT INTO activity_logs (task_id, user_id, action, old_value, new_value) VALUES (?,?,?,?,?)');
     $log->execute([$taskId, $u['id'], 'reassigned', $oldRow['old_name'] ?? 'Unassigned', $newNameVal]);
 
-    notify_user($newAssignee, $taskId, $u['name'] . ' reassigned a task to you.', $u['id'], 'my_tasks');
+    notify_user($newAssignee, $taskId, $u['name'] . ' reassigned a task to you.', $u['id'], 'my_tasks', true);
 
     $note = trim($_POST['reassign_comment'] ?? '');
     if ($note !== '') {

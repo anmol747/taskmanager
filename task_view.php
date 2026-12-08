@@ -77,7 +77,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['edit_task'])) {
     $log->execute([$taskId, $u['id'], 'edited']);
 
     if ($newAssignee && (int)$newAssignee !== (int)$oldAssigneeId) {
-        notify_user($newAssignee, $taskId, $u['name'] . ' assigned you "' . $newTitle . '".', $u['id'], 'my_tasks');
+        notify_user($newAssignee, $taskId, $u['name'] . ' assigned you "' . $newTitle . '".', $u['id'], 'my_tasks', true);
     }
 
     header('Location: /task_view.php?id=' . $taskId . '&edited=1');

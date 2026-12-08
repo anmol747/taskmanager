@@ -1,6 +1,7 @@
 <?php
 session_start();
 require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/mailer.php';
 
 // Self-healing: create the notifications table the first time it's needed,
 // so this feature doesn't require a manual schema.sql re-import on the live DB.
@@ -28,8 +29,11 @@ function ensure_notifications_table() {
 
 // Queues a badge-count notification for a user on a given sidebar tab
 // ('my_tasks' or 'tasks'). Never notifies someone about their own action,
-// and silently no-ops if the recipient is unknown.
-function notify_user($userId, $taskId, $message, $actorId = null, $tab = 'my_tasks') {
+// and silently no-ops if the recipient is unknown. Also emails the
+// recipient (best-effort - see send_notification_email). Pass
+// $ccManager = true for events where the recipient's manager/TL should
+// also be copied on the email (e.g. task assignment).
+function notify_user($userId, $taskId, $message, $actorId = null, $tab = 'my_tasks', $ccManager = false) {
     global $pdo;
     if (!$userId || (int)$userId === (int)$actorId) {
         return;
@@ -37,6 +41,43 @@ function notify_user($userId, $taskId, $message, $actorId = null, $tab = 'my_tas
     ensure_notifications_table();
     $stmt = $pdo->prepare('INSERT INTO notifications (user_id, task_id, actor_id, tab, message) VALUES (?,?,?,?,?)');
     $stmt->execute([$userId, $taskId, $actorId, $tab, $message]);
+
+    send_notification_email($userId, $message, $ccManager);
+}
+
+// Emails a user about a notification (best-effort - failures are logged and
+// swallowed, never breaking the page that triggered it). When $ccManager is
+// true, also copies the user's manager/TL (users.reports_to), if they have
+// one with role manager/admin - the same "who can act on this" rule used
+// for leave/WFH approver routing.
+function send_notification_email($userId, $message, $ccManager = false) {
+    global $pdo;
+    if (!defined('MAIL_HOST')) {
+        return;
+    }
+    $stmt = $pdo->prepare('SELECT name, email FROM users WHERE id = ? AND active = 1');
+    $stmt->execute([$userId]);
+    $recipient = $stmt->fetch();
+    if (!$recipient || !$recipient['email']) {
+        return;
+    }
+
+    $cc = [];
+    if ($ccManager) {
+        $mgrStmt = $pdo->prepare(
+            "SELECT m.email FROM users u JOIN users m ON m.id = u.reports_to
+             WHERE u.id = ? AND m.role IN ('manager','admin') AND m.active = 1"
+        );
+        $mgrStmt->execute([$userId]);
+        $mgrEmail = $mgrStmt->fetchColumn();
+        if ($mgrEmail) {
+            $cc[] = $mgrEmail;
+        }
+    }
+
+    $subject = 'Task Manager: ' . mb_strimwidth($message, 0, 60, '...');
+    $body = render_notification_email('New Notification', $message, 'https://taskmanager.oddtusk.com/dashboard.php');
+    send_app_email($recipient['email'], $recipient['name'], $subject, $body, $cc);
 }
 
 // Returns unread notification counts for a user, split by sidebar tab, e.g.

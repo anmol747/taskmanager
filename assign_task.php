@@ -50,7 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['assign_task'])) {
     save_task_attachment($newTaskId, 'attachment', $u['id']);
 
     if ($assigneeId) {
-        notify_user($assigneeId, $newTaskId, $u['name'] . ' assigned you "' . $title . '".', $u['id'], 'my_tasks');
+        notify_user($assigneeId, $newTaskId, $u['name'] . ' assigned you "' . $title . '".', $u['id'], 'my_tasks', true);
     }
 
     header('Location: /assign_task.php?assigned=1');
