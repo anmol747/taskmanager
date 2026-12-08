@@ -5,6 +5,7 @@ require_once __DIR__ . '/includes/layout_top.php';
 
 $u = current_user();
 ensure_leave_requests_table();
+ensure_holidays_table();
 
 $isAdmin = is_founder_or_hr($u);
 $isLead = is_lead($u);
@@ -60,7 +61,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['decide_request'])) {
     }
 }
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && (isset($_POST['create_request']) || isset($_POST['decide_request']))) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_holiday']) && $isAdmin) {
+    $holidayName = trim($_POST['holiday_name'] ?? '');
+    $holidayDate = $_POST['holiday_date'] ?? '';
+
+    if ($holidayName !== '' && $holidayDate && strtotime($holidayDate)) {
+        $stmt = $pdo->prepare('INSERT INTO holidays (name, date, created_by) VALUES (?,?,?) ON DUPLICATE KEY UPDATE name = VALUES(name)');
+        $stmt->execute([$holidayName, $holidayDate, $u['id']]);
+    }
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_holiday']) && $isAdmin) {
+    $holidayId = (int) $_POST['delete_holiday'];
+    if ($holidayId) {
+        $stmt = $pdo->prepare('DELETE FROM holidays WHERE id = ?');
+        $stmt->execute([$holidayId]);
+    }
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && (isset($_POST['create_request']) || isset($_POST['decide_request']) || isset($_POST['add_holiday']) || isset($_POST['delete_holiday']))) {
     header('Location: /leave.php' . ($leaveSuccess ? '?submitted=1' : ''));
     exit;
 }
@@ -88,6 +107,13 @@ if ($isAdmin || $isLead) {
     $approvalsStmt = $pdo->prepare($sql);
     $approvalsStmt->execute($params);
     $pendingApprovals = $approvalsStmt->fetchAll();
+}
+
+$companyHolidays = [];
+if ($isAdmin) {
+    $holidaysStmt = $pdo->prepare('SELECT * FROM holidays WHERE date BETWEEN DATE_SUB(CURDATE(), INTERVAL 30 DAY) AND DATE_ADD(CURDATE(), INTERVAL 180 DAY) ORDER BY date ASC');
+    $holidaysStmt->execute();
+    $companyHolidays = $holidaysStmt->fetchAll();
 }
 ?>
 <div class="card">
@@ -122,6 +148,44 @@ if ($isAdmin || $isLead) {
     <button class="btn" type="submit">Submit request</button>
   </form>
 </div>
+
+<?php if ($isAdmin): ?>
+<div class="card">
+  <h3 style="margin-top:0;">Company Holidays</h3>
+  <form method="post" class="form-row" style="align-items:flex-end;">
+    <div>
+      <label>Holiday name</label>
+      <input type="text" name="holiday_name" placeholder="e.g. Diwali" required>
+    </div>
+    <div>
+      <label>Date</label>
+      <input type="date" name="holiday_date" required>
+    </div>
+    <div>
+      <input type="hidden" name="add_holiday" value="1">
+      <button class="btn" type="submit">Add holiday</button>
+    </div>
+  </form>
+  <table>
+    <tr><th>Date</th><th>Holiday</th><th>Actions</th></tr>
+    <?php if (!$companyHolidays): ?>
+      <tr><td colspan="3">No holidays scheduled.</td></tr>
+    <?php endif; ?>
+    <?php foreach ($companyHolidays as $r): ?>
+      <tr>
+        <td><?= h(date('d M Y', strtotime($r['date']))) ?></td>
+        <td><?= h($r['name']) ?></td>
+        <td>
+          <form method="post" style="display:inline" onsubmit="return confirm('Delete this holiday?');">
+            <input type="hidden" name="delete_holiday" value="<?= (int)$r['id'] ?>">
+            <button class="btn leave-decline-btn" type="submit">Delete</button>
+          </form>
+        </td>
+      </tr>
+    <?php endforeach; ?>
+  </table>
+</div>
+<?php endif; ?>
 
 <?php if ($isAdmin || $isLead): ?>
 <div class="card">

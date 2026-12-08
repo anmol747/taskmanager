@@ -143,3 +143,22 @@ CREATE TABLE leave_requests (
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
   FOREIGN KEY (decided_by) REFERENCES users(id) ON DELETE SET NULL
 );
+
+-- Time tracking entries — one row per start/stop timer session or manually
+-- logged block of time, with a draft -> submitted -> approved workflow
+-- (submitted by the user, approved by their manager/department or an admin).
+CREATE TABLE time_entries (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  task_id INT DEFAULT NULL,
+  project_id INT DEFAULT NULL,
+  start_time DATETIME NOT NULL,
+  end_time DATETIME DEFAULT NULL,
+  duration_seconds INT DEFAULT NULL,
+  note VARCHAR(255) DEFAULT NULL,
+  status ENUM('draft','submitted','approved') NOT NULL DEFAULT 'draft',
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE SET NULL,
+  FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE SET NULL
+);

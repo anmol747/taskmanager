@@ -203,22 +203,22 @@ if ($employeeId) {
 }
 ?>
 
-<div class="stat-row">
-  <div class="stat-box"><strong><?= $projectCount ?></strong><small>Active projects</small></div>
-  <div class="stat-box"><strong><?= $overdueCount ?></strong><small>Overdue tasks</small></div>
-  <div class="stat-box"><strong><?= $myStatusCounts['Pending'] ?></strong><small>Active</small></div>
-  <div class="stat-box"><strong><?= $myStatusCounts['Processing'] ?></strong><small>Processing</small></div>
-  <div class="stat-box"><strong><?= $myStatusCounts['Review'] ?></strong><small>Review</small></div>
-  <div class="stat-box"><strong><?= $myStatusCounts['Complete'] ?></strong><small>Complete</small></div>
+<div class="icon-stat-row">
+  <div class="icon-stat"><span class="icon-box">&#128194;</span><div><strong><?= $projectCount ?></strong><small>Active projects</small></div></div>
+  <div class="icon-stat"><span class="icon-box">&#9888;</span><div><strong><?= $overdueCount ?></strong><small>Overdue tasks</small></div></div>
+  <div class="icon-stat"><span class="icon-box">&#128313;</span><div><strong><?= $myStatusCounts['Pending'] ?></strong><small>Active</small></div></div>
+  <div class="icon-stat"><span class="icon-box">&#128260;</span><div><strong><?= $myStatusCounts['Processing'] ?></strong><small>Processing</small></div></div>
+  <div class="icon-stat"><span class="icon-box">&#128065;</span><div><strong><?= $myStatusCounts['Review'] ?></strong><small>Review</small></div></div>
+  <div class="icon-stat"><span class="icon-box">&#9989;</span><div><strong><?= $myStatusCounts['Complete'] ?></strong><small>Complete</small></div></div>
 </div>
 
 <?php if (is_founder_or_hr($u)): ?>
-<div class="stat-row">
-  <div class="stat-box"><strong><?= $memberCount ?></strong><small>Active team members</small></div>
-  <div class="stat-box"><strong><?= $statusCounts['Pending'] ?></strong><small>Pending company-wide</small></div>
-  <div class="stat-box"><strong><?= $statusCounts['Processing'] ?></strong><small>Processing company-wide</small></div>
-  <div class="stat-box"><strong><?= $statusCounts['Review'] ?></strong><small>Review company-wide</small></div>
-  <div class="stat-box"><strong><?= $statusCounts['Complete'] ?></strong><small>Complete company-wide</small></div>
+<div class="icon-stat-row">
+  <div class="icon-stat"><span class="icon-box">&#128101;</span><div><strong><?= $memberCount ?></strong><small>Active team members</small></div></div>
+  <div class="icon-stat"><span class="icon-box">&#128313;</span><div><strong><?= $statusCounts['Pending'] ?></strong><small>Pending company-wide</small></div></div>
+  <div class="icon-stat"><span class="icon-box">&#128260;</span><div><strong><?= $statusCounts['Processing'] ?></strong><small>Processing company-wide</small></div></div>
+  <div class="icon-stat"><span class="icon-box">&#128065;</span><div><strong><?= $statusCounts['Review'] ?></strong><small>Review company-wide</small></div></div>
+  <div class="icon-stat"><span class="icon-box">&#9989;</span><div><strong><?= $statusCounts['Complete'] ?></strong><small>Complete company-wide</small></div></div>
 </div>
 <?php endif; ?>
 

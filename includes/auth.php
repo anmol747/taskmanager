@@ -243,3 +243,59 @@ function ensure_leave_requests_table() {
         INDEX (status)
     )");
 }
+
+// Self-healing: create the time_entries table the first time it's needed,
+// so this feature doesn't require a manual schema.sql re-import on the live DB.
+function ensure_time_entries_table() {
+    global $pdo;
+    $pdo->exec("CREATE TABLE IF NOT EXISTS time_entries (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NOT NULL,
+        task_id INT DEFAULT NULL,
+        project_id INT DEFAULT NULL,
+        start_time DATETIME NOT NULL,
+        end_time DATETIME DEFAULT NULL,
+        duration_seconds INT DEFAULT NULL,
+        note VARCHAR(255) DEFAULT NULL,
+        status ENUM('draft','submitted','approved') NOT NULL DEFAULT 'draft',
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+        FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE SET NULL,
+        FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE SET NULL,
+        INDEX (user_id, status),
+        INDEX (status)
+    )");
+}
+
+// Returns the list of user ids (as a flat array) that the given account is
+// allowed to see report data for: everyone (admin/founder-HR), just their
+// own department (manager/team lead), or just themselves (everyone else).
+// Used by reports.php to scope every query by role without repeating the
+// same admin/lead/self branching in each query.
+function reports_visible_user_ids($pdo, $user) {
+    if (is_founder_or_hr($user)) {
+        $stmt = $pdo->query('SELECT id FROM users WHERE active = 1');
+        return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+    }
+    if (is_lead($user)) {
+        $stmt = $pdo->prepare('SELECT id FROM users WHERE active = 1 AND department_id = ?');
+        $stmt->execute([$user['department_id']]);
+        return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+    }
+    return [(int) $user['id']];
+}
+
+// Self-healing: create the holidays table the first time it's needed,
+// so this feature doesn't require a manual schema.sql re-import on the live DB.
+function ensure_holidays_table() {
+    global $pdo;
+    $pdo->exec("CREATE TABLE IF NOT EXISTS holidays (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        name VARCHAR(100) NOT NULL,
+        date DATE NOT NULL,
+        created_by INT DEFAULT NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY uniq_date (date),
+        FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+    )");
+}

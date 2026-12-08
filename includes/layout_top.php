@@ -44,8 +44,10 @@ $nav_badge_counts = get_unread_counts($u['id']);
     <?php if (in_array($u['role'], ['admin', 'manager'], true)): ?>
     <a href="/tasks.php" class="<?= ($active ?? '') === 'tasks' ? 'active' : '' ?>">Team Tasks<?php if ($nav_badge_counts['tasks'] > 0): ?> <span class="nav-badge" id="nav-badge-tasks"><?= (int)$nav_badge_counts['tasks'] ?></span><?php endif; ?></a>
     <?php endif; ?>
+    <a href="/time_tracking.php" class="<?= ($active ?? '') === 'time_tracking' ? 'active' : '' ?>">Time Tracking</a>
     <a href="/attendance.php" class="<?= ($active ?? '') === 'attendance' ? 'active' : '' ?>">Attendance</a>
     <a href="/leave.php" class="<?= ($active ?? '') === 'leave' ? 'active' : '' ?>">Leave / WFH</a>
+    <a href="/reports.php" class="<?= ($active ?? '') === 'reports' ? 'active' : '' ?>">Reports</a>
     <?php if ($u['role'] === 'admin'): ?>
     <a href="/users.php" class="<?= ($active ?? '') === 'users' ? 'active' : '' ?>">Team Members</a>
     <a href="/departments.php" class="<?= ($active ?? '') === 'departments' ? 'active' : '' ?>">Departments</a>
@@ -62,6 +64,10 @@ $nav_badge_counts = get_unread_counts($u['id']);
         <label for="nav-toggle" class="nav-toggle-btn" aria-label="Open menu">&#9776;</label>
         <h2><?= h($page_title ?? '') ?></h2>
       </div>
+      <div class="topbar-search">
+        <input type="text" id="global-search-input" placeholder="Search employees, projects, tasks…" autocomplete="off">
+        <div id="global-search-results" class="global-search-results" style="display:none;"></div>
+      </div>
       <div class="topbar-user">
         <div class="user-chip">
           <span class="user-avatar"><?= h(strtoupper(substr($u['name'], 0, 1))) ?></span>
@@ -73,3 +79,87 @@ $nav_badge_counts = get_unread_counts($u['id']);
         <a href="/logout.php" class="btn-logout">Log out</a>
       </div>
     </div>
+    <script>
+    (function () {
+      var input = document.getElementById('global-search-input');
+      var results = document.getElementById('global-search-results');
+      if (!input || !results) { return; }
+      var debounceTimer = null;
+      var hideTimer = null;
+
+      function escapeHtml(str) {
+        var div = document.createElement('div');
+        div.textContent = str == null ? '' : str;
+        return div.innerHTML;
+      }
+
+      function renderSection(title, items, buildHref, labelKey, subKey) {
+        if (!items || !items.length) { return ''; }
+        var html = '<div class="global-search-section"><div class="global-search-section-title">' + title + '</div>';
+        items.forEach(function (item) {
+          var href = buildHref(item);
+          var label = escapeHtml(item[labelKey]);
+          var sub = subKey && item[subKey] ? '<span class="global-search-sub">' + escapeHtml(item[subKey]) + '</span>' : '';
+          if (href) {
+            html += '<a class="global-search-row" href="' + href + '">' + label + sub + '</a>';
+          } else {
+            html += '<div class="global-search-row global-search-row-plain">' + label + sub + '</div>';
+          }
+        });
+        html += '</div>';
+        return html;
+      }
+
+      function renderResults(data) {
+        var html = '';
+        html += renderSection('Employees', data.employees, function (e) { return '/employee.php?id=' + encodeURIComponent(e.id); }, 'name', 'designation');
+        html += renderSection('Projects', data.projects, function () { return null; }, 'name');
+        html += renderSection('Tasks', data.tasks, function (t) { return '/task_view.php?id=' + encodeURIComponent(t.id); }, 'title');
+        if (!html) {
+          html = '<div class="global-search-empty">No results</div>';
+        }
+        results.innerHTML = html;
+        results.style.display = 'block';
+      }
+
+      function hideResults() {
+        results.style.display = 'none';
+      }
+
+      input.addEventListener('input', function () {
+        var q = input.value.trim();
+        clearTimeout(debounceTimer);
+        if (q.length < 2) {
+          hideResults();
+          return;
+        }
+        debounceTimer = setTimeout(function () {
+          fetch('/search.php?q=' + encodeURIComponent(q))
+            .then(function (res) { return res.json(); })
+            .then(function (data) { renderResults(data); })
+            .catch(function () { hideResults(); });
+        }, 250);
+      });
+
+      input.addEventListener('focus', function () {
+        if (input.value.trim().length >= 2 && results.innerHTML) {
+          results.style.display = 'block';
+        }
+      });
+
+      input.addEventListener('blur', function () {
+        hideTimer = setTimeout(hideResults, 150);
+      });
+
+      results.addEventListener('mousedown', function () {
+        clearTimeout(hideTimer);
+      });
+
+      input.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+          hideResults();
+          input.blur();
+        }
+      });
+    })();
+    </script>
