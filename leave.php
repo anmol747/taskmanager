@@ -135,6 +135,30 @@ if ($isAdmin || $isLead) {
     $pendingApprovals = $approvalsStmt->fetchAll();
 }
 
+// Decision History — who approved/declined which request, and when. Admins
+// see every decided request company-wide; Team Leads see decided requests
+// for their own reports (even ones an admin ended up deciding for them),
+// so "who approved/declined whom" has somewhere to be looked up after the
+// fact instead of only while it's still pending.
+$decisionHistory = [];
+if ($isAdmin || $isLead) {
+    $sql = "SELECT lr.*, req_user.name AS requester_name, req_user.designation AS requester_designation,
+            decider.name AS decider_name
+        FROM leave_requests lr
+        JOIN users req_user ON req_user.id = lr.user_id
+        LEFT JOIN users decider ON decider.id = lr.decided_by
+        WHERE lr.status IN ('approved','declined')";
+    $params = [];
+    if (!$isAdmin && $isLead) {
+        $sql .= ' AND req_user.reports_to = ?';
+        $params[] = $u['id'];
+    }
+    $sql .= ' ORDER BY lr.decided_at DESC LIMIT 50';
+    $historyStmt = $pdo->prepare($sql);
+    $historyStmt->execute($params);
+    $decisionHistory = $historyStmt->fetchAll();
+}
+
 $companyHolidays = [];
 if ($isAdmin) {
     $holidaysStmt = $pdo->prepare('SELECT * FROM holidays WHERE date BETWEEN DATE_SUB(CURDATE(), INTERVAL 30 DAY) AND DATE_ADD(CURDATE(), INTERVAL 180 DAY) ORDER BY date ASC');
@@ -242,6 +266,29 @@ if ($isAdmin) {
             <button class="btn leave-decline-btn" type="submit">Decline</button>
           </form>
         </td>
+      </tr>
+    <?php endforeach; ?>
+  </table>
+</div>
+<?php endif; ?>
+
+<?php if ($isAdmin || $isLead): ?>
+<div class="card">
+  <h3 style="margin-top:0;"><?= $isAdmin ? 'Decision History (All)' : 'Decision History (Your Team)' ?></h3>
+  <table>
+    <tr><th>Requester</th><th>Type</th><th>Start</th><th>End</th><th>Decision</th><th>Decided By</th><th>Decided At</th></tr>
+    <?php if (!$decisionHistory): ?>
+      <tr><td colspan="7">No decisions recorded yet.</td></tr>
+    <?php endif; ?>
+    <?php foreach ($decisionHistory as $r): $tc = $leaveTypeChip[$r['type']] ?? ['bg' => '#eee', 'text' => '#555']; ?>
+      <tr>
+        <td><?= h($r['requester_name']) ?><?= $r['requester_designation'] ? ' (' . h($r['requester_designation']) . ')' : '' ?></td>
+        <td><span class="chip" style="background:<?= h($tc['bg']) ?>;color:<?= h($tc['text']) ?>;"><?= h($leaveTypeLabels[$r['type']] ?? $r['type']) ?></span></td>
+        <td><?= h(date('d M Y', strtotime($r['start_date']))) ?></td>
+        <td><?= h(date('d M Y', strtotime($r['end_date']))) ?></td>
+        <td><span class="status-dot-badge"><span class="dot" style="background:<?= h($leaveStatusDot[$r['status']] ?? '#999') ?>;"></span><?= h($leaveStatusLabels[$r['status']] ?? $r['status']) ?></span></td>
+        <td><?= $r['decider_name'] ? h($r['decider_name']) : '—' ?></td>
+        <td><?= $r['decided_at'] ? h(date('d M Y, h:i A', strtotime($r['decided_at']))) : '—' ?></td>
       </tr>
     <?php endforeach; ?>
   </table>
