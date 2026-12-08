@@ -254,6 +254,13 @@ a:hover { text-decoration: underline; }
   text-decoration: none; white-space: nowrap;
 }
 .btn-logout:hover { background: var(--maroon); color: #fff; }
+.btn-enable-push {
+  background: #fff; color: var(--maroon);
+  border: 1px solid var(--maroon); border-radius: 999px;
+  padding: 7px 14px; font-size: 13px; font-weight: bold;
+  white-space: nowrap; cursor: pointer; align-items: center;
+}
+.btn-enable-push:hover { background: var(--maroon); color: #fff; }
 @media (max-width: 480px) {
   .user-info { display: none; }
 }

@@ -2,6 +2,7 @@
 session_start();
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/mailer.php';
+require_once __DIR__ . '/push.php';
 
 // Self-healing: create the notifications table the first time it's needed,
 // so this feature doesn't require a manual schema.sql re-import on the live DB.
@@ -27,6 +28,24 @@ function ensure_notifications_table() {
     }
 }
 
+// Self-healing: push_subscriptions holds each browser/device's Web Push
+// subscription (one row per browser a user has clicked "Enable
+// notifications" in), so a task assignment can pop up as a real OS-level
+// notification even when the Task Manager tab isn't open.
+function ensure_push_subscriptions_table() {
+    global $pdo;
+    $pdo->exec("CREATE TABLE IF NOT EXISTS push_subscriptions (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NOT NULL,
+        endpoint VARCHAR(500) NOT NULL,
+        p256dh VARCHAR(255) NOT NULL,
+        auth VARCHAR(255) NOT NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY uniq_endpoint (endpoint(255)),
+        INDEX (user_id)
+    )");
+}
+
 // Queues a badge-count notification for a user on a given sidebar tab
 // ('my_tasks' or 'tasks'). Never notifies someone about their own action,
 // and silently no-ops if the recipient is unknown. Also emails the
@@ -43,6 +62,7 @@ function notify_user($userId, $taskId, $message, $actorId = null, $tab = 'my_tas
     $stmt->execute([$userId, $taskId, $actorId, $tab, $message]);
 
     send_notification_email($userId, $message, $ccManager);
+    send_push_notification($userId, $message);
 }
 
 // Emails a user about a notification (best-effort - failures are logged and

@@ -76,6 +76,7 @@ $nav_badge_counts = get_unread_counts($u['id']);
         <div id="global-search-results" class="global-search-results" style="display:none;"></div>
       </div>
       <div class="topbar-user">
+        <button type="button" id="enable-push-btn" class="btn-enable-push" title="Enable notifications" style="display:none;">&#128276; Enable notifications</button>
         <div class="user-chip">
           <span class="user-avatar"><?= h(strtoupper(substr($u['name'], 0, 1))) ?></span>
           <div class="user-info">
@@ -167,6 +168,70 @@ $nav_badge_counts = get_unread_counts($u['id']);
           hideResults();
           input.blur();
         }
+      });
+    })();
+    </script>
+
+    <script>
+    (function () {
+      // Browser push notifications: register the service worker and show an
+      // "Enable notifications" button when it's safe/useful to ask - never
+      // auto-prompts the browser permission dialog without a click, since
+      // that's often blocked and is a bad first impression anyway.
+      var VAPID_PUBLIC_KEY = <?= json_encode(defined('VAPID_PUBLIC_KEY') ? VAPID_PUBLIC_KEY : '') ?>;
+      var btn = document.getElementById('enable-push-btn');
+
+      function urlBase64ToUint8Array(base64String) {
+        var padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+        var base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+        var rawData = window.atob(base64);
+        var outputArray = new Uint8Array(rawData.length);
+        for (var i = 0; i < rawData.length; i++) {
+          outputArray[i] = rawData.charCodeAt(i);
+        }
+        return outputArray;
+      }
+
+      function subscribe(registration) {
+        registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
+        }).then(function (subscription) {
+          return fetch('/push_subscribe.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(subscription),
+          });
+        }).then(function () {
+          if (btn) { btn.style.display = 'none'; }
+        }).catch(function (err) {
+          console.error('Push subscribe failed', err);
+        });
+      }
+
+      if (!VAPID_PUBLIC_KEY || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+        return;
+      }
+
+      navigator.serviceWorker.register('/sw.js').then(function (registration) {
+        if (Notification.permission === 'granted') {
+          registration.pushManager.getSubscription().then(function (existing) {
+            if (!existing) { subscribe(registration); }
+          });
+        } else if (Notification.permission === 'default' && btn) {
+          btn.style.display = 'inline-flex';
+          btn.addEventListener('click', function () {
+            Notification.requestPermission().then(function (permission) {
+              if (permission === 'granted') {
+                subscribe(registration);
+              } else {
+                btn.style.display = 'none';
+              }
+            });
+          });
+        }
+      }).catch(function (err) {
+        console.error('Service worker registration failed', err);
       });
     })();
     </script>
