@@ -49,7 +49,7 @@ function fetch_analytics_data(PDO $pdo, string $fromDate, string $toDate, int $e
     $workload = [];
     foreach ($workloadStmt->fetchAll() as $row) {
         $name = $row['name'];
-        if (!isset($workload[$name])) $workload[$name] = ['Pending' => 0, 'Processing' => 0, 'Complete' => 0];
+        if (!isset($workload[$name])) $workload[$name] = ['Pending' => 0, 'Processing' => 0, 'Review' => 0, 'Complete' => 0];
         $label = status_label($row['status']);
         if (isset($workload[$name][$label])) $workload[$name][$label]++;
     }
@@ -83,7 +83,7 @@ function fetch_analytics_data(PDO $pdo, string $fromDate, string $toDate, int $e
     $rangeStatusSql .= ' GROUP BY t.status';
     $rangeStatusStmt = $pdo->prepare($rangeStatusSql);
     $rangeStatusStmt->execute($rangeStatusParams);
-    $rangeStatusCounts = ['Pending' => 0, 'Processing' => 0, 'Complete' => 0];
+    $rangeStatusCounts = ['Pending' => 0, 'Processing' => 0, 'Review' => 0, 'Complete' => 0];
     foreach ($rangeStatusStmt->fetchAll() as $row) {
         $label = status_label($row['status']);
         if (isset($rangeStatusCounts[$label])) $rangeStatusCounts[$label] += (int)$row['c'];
@@ -124,7 +124,7 @@ $myTasks = $myTasksStmt->fetchAll();
 // Every account's own task counts: a task assigned to you counts as Active
 // (Pending) until you move it to Processing, then Complete once done -
 // scoped to this account only, not company-wide.
-$myStatusCounts = ['Pending' => 0, 'Processing' => 0, 'Complete' => 0];
+$myStatusCounts = ['Pending' => 0, 'Processing' => 0, 'Review' => 0, 'Complete' => 0];
 $myStatusStmt = $pdo->prepare('SELECT status, COUNT(*) c FROM tasks WHERE assignee_id = ? GROUP BY status');
 $myStatusStmt->execute([$u['id']]);
 foreach ($myStatusStmt->fetchAll() as $row) {
@@ -135,7 +135,7 @@ foreach ($myStatusStmt->fetchAll() as $row) {
 if (is_founder_or_hr($u)) {
     $memberCount = $pdo->query('SELECT COUNT(*) c FROM users WHERE active = 1')->fetch()['c'];
 
-    $statusCounts = ['Pending' => 0, 'Processing' => 0, 'Complete' => 0];
+    $statusCounts = ['Pending' => 0, 'Processing' => 0, 'Review' => 0, 'Complete' => 0];
     foreach ($pdo->query('SELECT status, COUNT(*) c FROM tasks GROUP BY status')->fetchAll() as $row) {
         $statusCounts[status_label($row['status'])] = ($statusCounts[status_label($row['status'])] ?? 0) + (int)$row['c'];
     }
@@ -208,6 +208,7 @@ if ($employeeId) {
   <div class="stat-box"><strong><?= $overdueCount ?></strong><small>Overdue tasks</small></div>
   <div class="stat-box"><strong><?= $myStatusCounts['Pending'] ?></strong><small>Active</small></div>
   <div class="stat-box"><strong><?= $myStatusCounts['Processing'] ?></strong><small>Processing</small></div>
+  <div class="stat-box"><strong><?= $myStatusCounts['Review'] ?></strong><small>Review</small></div>
   <div class="stat-box"><strong><?= $myStatusCounts['Complete'] ?></strong><small>Complete</small></div>
 </div>
 
@@ -216,6 +217,7 @@ if ($employeeId) {
   <div class="stat-box"><strong><?= $memberCount ?></strong><small>Active team members</small></div>
   <div class="stat-box"><strong><?= $statusCounts['Pending'] ?></strong><small>Pending company-wide</small></div>
   <div class="stat-box"><strong><?= $statusCounts['Processing'] ?></strong><small>Processing company-wide</small></div>
+  <div class="stat-box"><strong><?= $statusCounts['Review'] ?></strong><small>Review company-wide</small></div>
   <div class="stat-box"><strong><?= $statusCounts['Complete'] ?></strong><small>Complete company-wide</small></div>
 </div>
 <?php endif; ?>
@@ -293,6 +295,7 @@ document.addEventListener('DOMContentLoaded', function () {
       datasets: [
         { label: 'Active', data: <?= json_encode(array_column($analytics['workload'], 'Pending')) ?>, backgroundColor: '#f2a600' },
         { label: 'Processing', data: <?= json_encode(array_column($analytics['workload'], 'Processing')) ?>, backgroundColor: '#257de0' },
+        { label: 'Review', data: <?= json_encode(array_column($analytics['workload'], 'Review')) ?>, backgroundColor: '#6366f1' },
         { label: 'Complete', data: <?= json_encode(array_column($analytics['workload'], 'Complete')) ?>, backgroundColor: '#00b894' }
       ]
     },
@@ -315,8 +318,8 @@ document.addEventListener('DOMContentLoaded', function () {
   new Chart(document.getElementById('statusChart'), {
     type: 'doughnut',
     data: {
-      labels: ['Pending', 'Processing', 'Complete'],
-      datasets: [{ data: <?= json_encode(array_values($analytics['statusCounts'])) ?>, backgroundColor: ['#f2a600', '#257de0', '#00b894'] }]
+      labels: ['Pending', 'Processing', 'Review', 'Complete'],
+      datasets: [{ data: <?= json_encode(array_values($analytics['statusCounts'])) ?>, backgroundColor: ['#f2a600', '#257de0', '#6366f1', '#00b894'] }]
     },
     options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } } }
   });

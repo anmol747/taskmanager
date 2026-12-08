@@ -118,16 +118,17 @@ function h($str) {
     return htmlspecialchars($str ?? '', ENT_QUOTES, 'UTF-8');
 }
 
-// Simplified 3-state status shown to employees (Pending / Processing / Complete).
+// Simplified status set shown to employees (Pending / Processing / Review / Complete).
 // Maps onto the richer internal enum so nothing already in the database breaks.
 function simple_status_options() {
-    return ['todo' => 'Pending', 'in_progress' => 'Processing', 'done' => 'Complete'];
+    return ['todo' => 'Pending', 'in_progress' => 'Processing', 'in_review' => 'Review', 'done' => 'Complete'];
 }
 
 function status_label($status) {
     $map = [
         'todo' => 'Pending', 'on_hold' => 'Pending', 'cancelled' => 'Pending',
-        'in_progress' => 'Processing', 'in_review' => 'Processing', 'changes_requested' => 'Processing',
+        'in_progress' => 'Processing', 'changes_requested' => 'Processing',
+        'in_review' => 'Review',
         'approved' => 'Complete', 'done' => 'Complete',
     ];
     return $map[$status] ?? ucfirst(str_replace('_', ' ', $status));
@@ -136,10 +137,22 @@ function status_label($status) {
 function status_badge_class($status) {
     $map = [
         'todo' => 'todo', 'on_hold' => 'todo', 'cancelled' => 'todo',
-        'in_progress' => 'in_progress', 'in_review' => 'in_progress', 'changes_requested' => 'in_progress',
+        'in_progress' => 'in_progress', 'changes_requested' => 'in_progress',
+        'in_review' => 'in_review',
         'approved' => 'done', 'done' => 'done',
     ];
     return $map[$status] ?? 'todo';
+}
+
+// Board view columns, in display order, mapped to the canonical DB status
+// each column writes when a card is dropped into it.
+function board_columns() {
+    return [
+        'Pending' => 'todo',
+        'Processing' => 'in_progress',
+        'Review' => 'in_review',
+        'Complete' => 'done',
+    ];
 }
 
 // A "Team Lead" is simply a user with the manager role, scoped to their own department.
