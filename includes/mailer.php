@@ -20,6 +20,13 @@ function send_app_email($toEmail, $toName, $subject, $bodyHtml, $cc = []) {
     if (!defined('MAIL_HOST') || !$toEmail || !filter_var($toEmail, FILTER_VALIDATE_EMAIL)) {
         return false;
     }
+    // The sending mailbox (MAIL_USERNAME) is a shared/support inbox used only
+    // to authenticate and send - it must never itself receive these
+    // notification emails, even if a user's registered address happened to
+    // match it. Block it as a recipient entirely.
+    if (defined('MAIL_USERNAME') && strcasecmp($toEmail, MAIL_USERNAME) === 0) {
+        return false;
+    }
     try {
         $mail = new PHPMailer();
         $mail->IsSMTP();
@@ -37,7 +44,9 @@ function send_app_email($toEmail, $toName, $subject, $bodyHtml, $cc = []) {
         $mail->AddAddress($toEmail, $toName ?: '');
 
         foreach ((array) $cc as $ccEmail) {
-            if ($ccEmail && filter_var($ccEmail, FILTER_VALIDATE_EMAIL) && strcasecmp($ccEmail, $toEmail) !== 0) {
+            $isDuplicateOfTo = strcasecmp($ccEmail, $toEmail) === 0;
+            $isSendingMailbox = defined('MAIL_USERNAME') && strcasecmp($ccEmail, MAIL_USERNAME) === 0;
+            if ($ccEmail && filter_var($ccEmail, FILTER_VALIDATE_EMAIL) && !$isDuplicateOfTo && !$isSendingMailbox) {
                 $mail->AddCC($ccEmail);
             }
         }
