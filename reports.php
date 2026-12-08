@@ -214,10 +214,10 @@ $exportUrl = '?from=' . urlencode($from) . '&to=' . urlencode($to) . '&export=cs
 </div>
 
 <div class="icon-stat-row">
-  <div class="icon-stat"><span class="icon-box">&#9201;</span><div><strong><?= h(reports_format_hours($totalTrackedSeconds)) ?></strong><small>Total tracked hours</small></div></div>
-  <div class="icon-stat"><span class="icon-box">&#9989;</span><div><strong><?= $completedTasksCount ?></strong><small>Completed tasks</small></div></div>
-  <div class="icon-stat"><span class="icon-box">&#128101;</span><div><strong><?= $activePeopleCount ?></strong><small>Active people</small></div></div>
-  <div class="icon-stat"><span class="icon-box">&#128197;</span><div><strong><?= $onTimePct ?>%</strong><small>On-time attendance</small></div></div>
+  <div class="icon-stat"><span class="icon-box">&#9201;</span><div><small>Total tracked hours</small><strong><?= h(reports_format_hours($totalTrackedSeconds)) ?></strong></div></div>
+  <div class="icon-stat"><span class="icon-box">&#9989;</span><div><small>Completed tasks</small><strong><?= $completedTasksCount ?></strong></div></div>
+  <div class="icon-stat"><span class="icon-box">&#128101;</span><div><small>Active people</small><strong><?= $activePeopleCount ?></strong></div></div>
+  <div class="icon-stat"><span class="icon-box">&#128197;</span><div><small>On-time attendance</small><strong><?= $onTimePct ?>%</strong></div></div>
 </div>
 
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px;">

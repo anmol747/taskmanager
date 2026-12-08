@@ -151,8 +151,8 @@ function attendance_status_dot($clockIn, $clockOut) {
 </div>
 
 <div class="icon-stat-row">
-  <div class="icon-stat"><span class="icon-box">&#9201;</span><div><strong><?= h(format_hours($hoursTodaySeconds)) ?></strong><small>Hours today</small></div></div>
-  <div class="icon-stat"><span class="icon-box">&#128197;</span><div><strong><?= $daysPresentThisMonth ?></strong><small>Days present this month</small></div></div>
+  <div class="icon-stat"><span class="icon-box">&#9201;</span><div><small>Hours today</small><strong><?= h(format_hours($hoursTodaySeconds)) ?></strong></div></div>
+  <div class="icon-stat"><span class="icon-box">&#128197;</span><div><small>Days present this month</small><strong><?= $daysPresentThisMonth ?></strong></div></div>
 </div>
 
 <?php if ($isAdmin || $isLead): ?>

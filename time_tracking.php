@@ -237,11 +237,11 @@ if ($isAdmin || $isLead) {
 <?php endif; ?>
 
 <div class="icon-stat-row">
-  <div class="icon-stat"><span class="icon-box">&#9201;</span><div><strong><?= h(tt_format_hours($hoursThisWeekSeconds)) ?></strong><small>Hours this week</small></div></div>
+  <div class="icon-stat"><span class="icon-box">&#9201;</span><div><small>Hours this week</small><strong><?= h(tt_format_hours($hoursThisWeekSeconds)) ?></strong></div></div>
   <?php if ($isAdmin || $isLead): ?>
-    <div class="icon-stat"><span class="icon-box">&#128203;</span><div><strong><?= $pendingCount ?></strong><small>Entries pending approval</small></div></div>
+    <div class="icon-stat"><span class="icon-box">&#128203;</span><div><small>Entries pending approval</small><strong><?= $pendingCount ?></strong></div></div>
   <?php else: ?>
-    <div class="icon-stat"><span class="icon-box">&#128197;</span><div><strong><?= h(tt_format_hours($hoursTodaySeconds)) ?></strong><small>Hours today</small></div></div>
+    <div class="icon-stat"><span class="icon-box">&#128197;</span><div><small>Hours today</small><strong><?= h(tt_format_hours($hoursTodaySeconds)) ?></strong></div></div>
   <?php endif; ?>
 </div>
 

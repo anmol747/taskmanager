@@ -33,26 +33,26 @@ $nav_badge_counts = get_unread_counts($u['id']);
 <div class="app-shell">
   <div class="sidebar">
     <div class="brand">
-      <span>Task Manager</span>
+      <span class="brand-logo"><span class="brand-mark">O</span>Task Manager</span>
       <label for="nav-toggle" class="nav-toggle-btn nav-toggle-close" aria-label="Close menu">&times;</label>
     </div>
-    <a href="/dashboard.php" class="<?= ($active ?? '') === 'dashboard' ? 'active' : '' ?>">Home</a>
-    <a href="/assign_task.php" class="<?= ($active ?? '') === 'assign_task' ? 'active' : '' ?>">Assign Task</a>
-    <a href="/my_tasks.php" class="<?= ($active ?? '') === 'my_tasks' ? 'active' : '' ?>">My Tasks<?php if ($nav_badge_counts['my_tasks'] > 0): ?> <span class="nav-badge" id="nav-badge-my_tasks"><?= (int)$nav_badge_counts['my_tasks'] ?></span><?php endif; ?></a>
-    <a href="/board.php" class="<?= ($active ?? '') === 'board' ? 'active' : '' ?>">Board</a>
-    <a href="/projects.php" class="<?= ($active ?? '') === 'projects' ? 'active' : '' ?>">Projects</a>
+    <a href="/dashboard.php" class="<?= ($active ?? '') === 'dashboard' ? 'active' : '' ?>"><span class="nav-ico">&#127968;</span>Home</a>
+    <a href="/assign_task.php" class="<?= ($active ?? '') === 'assign_task' ? 'active' : '' ?>"><span class="nav-ico">&#10133;</span>Assign Task</a>
+    <a href="/my_tasks.php" class="<?= ($active ?? '') === 'my_tasks' ? 'active' : '' ?>"><span class="nav-ico">&#128203;</span>My Tasks<?php if ($nav_badge_counts['my_tasks'] > 0): ?> <span class="nav-badge" id="nav-badge-my_tasks"><?= (int)$nav_badge_counts['my_tasks'] ?></span><?php endif; ?></a>
+    <a href="/board.php" class="<?= ($active ?? '') === 'board' ? 'active' : '' ?>"><span class="nav-ico">&#128202;</span>Board</a>
+    <a href="/projects.php" class="<?= ($active ?? '') === 'projects' ? 'active' : '' ?>"><span class="nav-ico">&#128193;</span>Projects</a>
     <?php if (in_array($u['role'], ['admin', 'manager'], true)): ?>
-    <a href="/tasks.php" class="<?= ($active ?? '') === 'tasks' ? 'active' : '' ?>">Team Tasks<?php if ($nav_badge_counts['tasks'] > 0): ?> <span class="nav-badge" id="nav-badge-tasks"><?= (int)$nav_badge_counts['tasks'] ?></span><?php endif; ?></a>
+    <a href="/tasks.php" class="<?= ($active ?? '') === 'tasks' ? 'active' : '' ?>"><span class="nav-ico">&#9989;</span>Team Tasks<?php if ($nav_badge_counts['tasks'] > 0): ?> <span class="nav-badge" id="nav-badge-tasks"><?= (int)$nav_badge_counts['tasks'] ?></span><?php endif; ?></a>
     <?php endif; ?>
-    <a href="/time_tracking.php" class="<?= ($active ?? '') === 'time_tracking' ? 'active' : '' ?>">Time Tracking</a>
-    <a href="/attendance.php" class="<?= ($active ?? '') === 'attendance' ? 'active' : '' ?>">Attendance</a>
-    <a href="/leave.php" class="<?= ($active ?? '') === 'leave' ? 'active' : '' ?>">Leave / WFH</a>
-    <a href="/reports.php" class="<?= ($active ?? '') === 'reports' ? 'active' : '' ?>">Reports</a>
+    <a href="/time_tracking.php" class="<?= ($active ?? '') === 'time_tracking' ? 'active' : '' ?>"><span class="nav-ico">&#9201;</span>Time Tracking</a>
+    <a href="/attendance.php" class="<?= ($active ?? '') === 'attendance' ? 'active' : '' ?>"><span class="nav-ico">&#128197;</span>Attendance</a>
+    <a href="/leave.php" class="<?= ($active ?? '') === 'leave' ? 'active' : '' ?>"><span class="nav-ico">&#127958;</span>Leave / WFH</a>
+    <a href="/reports.php" class="<?= ($active ?? '') === 'reports' ? 'active' : '' ?>"><span class="nav-ico">&#128201;</span>Reports</a>
     <?php if ($u['role'] === 'admin'): ?>
-    <a href="/users.php" class="<?= ($active ?? '') === 'users' ? 'active' : '' ?>">Team Members</a>
-    <a href="/departments.php" class="<?= ($active ?? '') === 'departments' ? 'active' : '' ?>">Departments</a>
+    <a href="/users.php" class="<?= ($active ?? '') === 'users' ? 'active' : '' ?>"><span class="nav-ico">&#128101;</span>Team Members</a>
+    <a href="/departments.php" class="<?= ($active ?? '') === 'departments' ? 'active' : '' ?>"><span class="nav-ico">&#127970;</span>Departments</a>
     <?php endif; ?>
-    <a href="/account.php" class="<?= ($active ?? '') === 'account' ? 'active' : '' ?>">Change Password</a>
+    <a href="/account.php" class="<?= ($active ?? '') === 'account' ? 'active' : '' ?>"><span class="nav-ico">&#128274;</span>Change Password</a>
   </div>
   <label for="nav-toggle" class="nav-toggle-overlay"></label>
   <div class="main">

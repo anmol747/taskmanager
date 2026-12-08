@@ -87,22 +87,22 @@ if ($empId) {
     <div class="icon-stat">
       <span class="icon-box">&#9201;</span>
       <div>
-        <strong><?= h($weekHours) ?>h</strong>
         <small>Hours this week</small>
+        <strong><?= h($weekHours) ?>h</strong>
       </div>
     </div>
     <div class="icon-stat">
       <span class="icon-box">&#128197;</span>
       <div>
-        <strong><?= h($daysPresentThisMonth) ?></strong>
         <small>Days present this month</small>
+        <strong><?= h($daysPresentThisMonth) ?></strong>
       </div>
     </div>
     <div class="icon-stat">
       <span class="icon-box">&#128203;</span>
       <div>
-        <strong><?= h($openTasks) ?></strong>
         <small>Open tasks</small>
+        <strong><?= h($openTasks) ?></strong>
       </div>
     </div>
   </div>
