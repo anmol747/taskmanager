@@ -10,8 +10,9 @@ $isAdmin = is_founder_or_hr($u);
 $isLead = is_lead($u);
 
 $leaveTypeLabels = ['leave' => 'Leave', 'wfh' => 'WFH'];
+$leaveTypeChip = ['leave' => ['bg' => '#F3DEDE', 'text' => '#8A2C2C'], 'wfh' => ['bg' => '#E3E8F5', 'text' => '#30457A']];
 $leaveStatusLabels = ['pending' => 'Pending', 'approved' => 'Approved', 'declined' => 'Declined'];
-$leaveStatusBadge = ['pending' => 'todo', 'approved' => 'done', 'declined' => 'changes_requested'];
+$leaveStatusDot = ['pending' => '#C98A3A', 'approved' => '#3FA05C', 'declined' => '#C9473F'];
 
 $leaveError = '';
 $leaveSuccess = false;
@@ -130,10 +131,10 @@ if ($isAdmin || $isLead) {
     <?php if (!$pendingApprovals): ?>
       <tr><td colspan="6">No pending requests.</td></tr>
     <?php endif; ?>
-    <?php foreach ($pendingApprovals as $r): ?>
+    <?php foreach ($pendingApprovals as $r): $tc = $leaveTypeChip[$r['type']] ?? ['bg' => '#eee', 'text' => '#555']; ?>
       <tr>
         <td><?= h($r['requester_name']) ?><?= $r['requester_designation'] ? ' (' . h($r['requester_designation']) . ')' : '' ?></td>
-        <td><?= h($leaveTypeLabels[$r['type']] ?? $r['type']) ?></td>
+        <td><span class="chip" style="background:<?= h($tc['bg']) ?>;color:<?= h($tc['text']) ?>;"><?= h($leaveTypeLabels[$r['type']] ?? $r['type']) ?></span></td>
         <td><?= h(date('d M Y', strtotime($r['start_date']))) ?></td>
         <td><?= h(date('d M Y', strtotime($r['end_date']))) ?></td>
         <td><?= h($r['reason'] ?: '—') ?></td>
@@ -164,13 +165,13 @@ if ($isAdmin || $isLead) {
     <?php if (!$myRequests): ?>
       <tr><td colspan="5">No requests yet.</td></tr>
     <?php endif; ?>
-    <?php foreach ($myRequests as $r): ?>
+    <?php foreach ($myRequests as $r): $tc = $leaveTypeChip[$r['type']] ?? ['bg' => '#eee', 'text' => '#555']; ?>
       <tr>
-        <td><?= h($leaveTypeLabels[$r['type']] ?? $r['type']) ?></td>
+        <td><span class="chip" style="background:<?= h($tc['bg']) ?>;color:<?= h($tc['text']) ?>;"><?= h($leaveTypeLabels[$r['type']] ?? $r['type']) ?></span></td>
         <td><?= h(date('d M Y', strtotime($r['start_date']))) ?></td>
         <td><?= h(date('d M Y', strtotime($r['end_date']))) ?></td>
         <td><?= h($r['reason'] ?: '—') ?></td>
-        <td><span class="badge badge-<?= h($leaveStatusBadge[$r['status']] ?? 'todo') ?>"><?= h($leaveStatusLabels[$r['status']] ?? $r['status']) ?></span></td>
+        <td><span class="status-dot-badge"><span class="dot" style="background:<?= h($leaveStatusDot[$r['status']] ?? '#999') ?>;"></span><?= h($leaveStatusLabels[$r['status']] ?? $r['status']) ?></span></td>
       </tr>
     <?php endforeach; ?>
   </table>

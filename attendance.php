@@ -84,62 +84,62 @@ if ($isAdmin || $isLead) {
     $teamStmt->execute($params);
     $teamRows = $teamStmt->fetchAll();
 }
+// Status dot colors — same palette language as the Board and the Horalo
+// reference attendance view (green/amber/blue/gray dots, not maroon badges).
+function attendance_status_dot($clockIn, $clockOut) {
+    if ($clockIn && $clockOut) return ['Clocked out', '#999'];
+    if ($clockIn) return ['Clocked in', '#3FA05C'];
+    return ['Not clocked in', '#C9473F'];
+}
 ?>
 
-<div class="card">
-  <h3 style="margin-top:0;">Clock In / Out</h3>
+<div class="card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;">
+  <div>
+    <h3 style="margin:0 0 4px;">Your day</h3>
+    <?php if ($isClockedIn): ?>
+      <p style="margin:0;color:var(--charcoal);">Clocked in since <strong><?= h(date('h:i A', strtotime($todayRow['clock_in']))) ?></strong> &middot; <?= h(ucfirst($todayRow['mode'])) ?></p>
+    <?php elseif ($isDoneForToday): ?>
+      <p style="margin:0;color:var(--charcoal);"><?= h(date('h:i A', strtotime($todayRow['clock_in']))) ?> &ndash; <?= h(date('h:i A', strtotime($todayRow['clock_out']))) ?> &middot; <?= h(ucfirst($todayRow['mode'])) ?> &middot; <?= h(format_hours(strtotime($todayRow['clock_out']) - strtotime($todayRow['clock_in']))) ?> worked</p>
+    <?php else: ?>
+      <p style="margin:0;color:var(--charcoal);">Not clocked in today.</p>
+    <?php endif; ?>
+  </div>
   <?php if ($isClockedIn): ?>
-    <p>Clocked in since <strong><?= h(date('h:i A', strtotime($todayRow['clock_in']))) ?></strong>
-      (<?= h(ucfirst($todayRow['mode'])) ?>)</p>
-    <form method="post">
+    <form method="post" style="margin:0;">
       <input type="hidden" name="clock_action" value="clock_out">
-      <button class="btn attendance-clockout-btn" type="submit">Clock Out</button>
+      <button class="btn attendance-clockout-btn" type="submit">Clock out</button>
     </form>
-  <?php elseif ($isDoneForToday): ?>
-    <p>Clocked in at <strong><?= h(date('h:i A', strtotime($todayRow['clock_in']))) ?></strong>
-      and clocked out at <strong><?= h(date('h:i A', strtotime($todayRow['clock_out']))) ?></strong>
-      (<?= h(ucfirst($todayRow['mode'])) ?>) — <?= h(format_hours(strtotime($todayRow['clock_out']) - strtotime($todayRow['clock_in']))) ?> worked today.</p>
-  <?php else: ?>
-    <p>Not clocked in today.</p>
-    <form method="post">
+  <?php elseif (!$isDoneForToday): ?>
+    <form method="post" style="margin:0;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
       <input type="hidden" name="clock_action" value="clock_in">
-      <div class="form-row" style="align-items:flex-end;">
-        <div style="flex:none;">
-          <label>Mode</label>
-          <label style="display:inline;font-weight:normal;"><input type="radio" name="mode" value="office" checked> Office</label>
-          &nbsp;&nbsp;
-          <label style="display:inline;font-weight:normal;"><input type="radio" name="mode" value="remote"> Remote</label>
-        </div>
-      </div>
-      <button class="btn attendance-clockin-btn" type="submit">Clock In</button>
+      <span class="pill-toggle">
+        <label style="padding:5px 12px;font-size:13px;cursor:pointer;"><input type="radio" name="mode" value="office" checked style="width:auto;margin-right:5px;">Office</label>
+        <label style="padding:5px 12px;font-size:13px;cursor:pointer;"><input type="radio" name="mode" value="remote" style="width:auto;margin-right:5px;">Remote</label>
+      </span>
+      <button class="btn attendance-clockin-btn" type="submit" style="margin:0;">Clock in</button>
     </form>
   <?php endif; ?>
 </div>
 
-<div class="stat-row">
-  <div class="stat-box"><strong><?= h(format_hours($hoursTodaySeconds)) ?></strong><small>Hours today</small></div>
-  <div class="stat-box"><strong><?= $daysPresentThisMonth ?></strong><small>Days present this month</small></div>
+<div class="icon-stat-row">
+  <div class="icon-stat"><span class="icon-box">&#9201;</span><div><strong><?= h(format_hours($hoursTodaySeconds)) ?></strong><small>Hours today</small></div></div>
+  <div class="icon-stat"><span class="icon-box">&#128197;</span><div><strong><?= $daysPresentThisMonth ?></strong><small>Days present this month</small></div></div>
 </div>
 
 <?php if ($isAdmin || $isLead): ?>
 <div class="card">
-  <h3 style="margin-top:0;"><?= $isAdmin ? 'Team Attendance — Today (All)' : 'Team Attendance — Today (Department)' ?></h3>
+  <h3 style="margin-top:0;"><?= $isAdmin ? 'Team attendance — today (all)' : 'Team attendance — today (department)' ?></h3>
   <table>
-    <tr><th>Name</th><th>Designation</th><th>Department</th><th>Status</th><th>Clock In</th><th>Clock Out</th><th>Mode</th></tr>
+    <tr><th>Name</th><th>Designation</th><th>Department</th><th>Status</th><th>Clock in</th><th>Clock out</th><th>Mode</th></tr>
     <?php if (!$teamRows): ?>
       <tr><td colspan="7">No team members found.</td></tr>
     <?php endif; ?>
-    <?php foreach ($teamRows as $r): ?>
-      <?php
-        if ($r['clock_in'] && $r['clock_out']) { $statusLabel = 'Clocked out'; $statusClass = 'done'; }
-        elseif ($r['clock_in']) { $statusLabel = 'Clocked in'; $statusClass = 'approved'; }
-        else { $statusLabel = 'Not clocked in'; $statusClass = 'todo'; }
-      ?>
+    <?php foreach ($teamRows as $r): [$statusLabel, $statusColor] = attendance_status_dot($r['clock_in'], $r['clock_out']); ?>
       <tr>
         <td><?= h($r['name']) ?></td>
         <td><?= h($r['designation'] ?: '—') ?></td>
         <td><?= h($r['department_name'] ?: '—') ?></td>
-        <td><span class="badge badge-<?= h($statusClass) ?>"><?= h($statusLabel) ?></span></td>
+        <td><span class="status-dot-badge"><span class="dot" style="background:<?= h($statusColor) ?>;"></span><?= h($statusLabel) ?></span></td>
         <td><?= $r['clock_in'] ? h(date('h:i A', strtotime($r['clock_in']))) : '—' ?></td>
         <td><?= $r['clock_out'] ? h(date('h:i A', strtotime($r['clock_out']))) : '—' ?></td>
         <td><?= $r['mode'] ? h(ucfirst($r['mode'])) : '—' ?></td>

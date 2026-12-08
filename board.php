@@ -63,7 +63,7 @@ $projects = $pdo->query('SELECT id, name FROM projects ORDER BY name')->fetchAll
 $projectFilter = (int)($_GET['project_id'] ?? 0);
 $mineOnly = isset($_GET['mine']) && $_GET['mine'] === '1';
 
-$sql = "SELECT t.id, t.title, t.status, t.priority, t.due_date,
+$sql = "SELECT t.id, t.title, t.status, t.priority, t.due_date, t.project_id,
     p.name AS project_name,
     a.id AS assignee_id, a.name AS assignee_name
   FROM tasks t
@@ -93,62 +93,80 @@ function board_initials($name) {
     $initials = strtoupper(substr($parts[0], 0, 1) . (count($parts) > 1 ? substr(end($parts), 0, 1) : ''));
     return $initials;
 }
+
+// Project tag colors — a fixed pastel palette cycled by project id, so each
+// project reads as a consistent colored chip across the board (same idea as
+// the show tags in the Tallo reference board).
+function project_chip_style($projectId) {
+    $palette = [
+        ['bg' => '#F3DEDE', 'text' => '#8A2C2C'],
+        ['bg' => '#E3E8F5', 'text' => '#30457A'],
+        ['bg' => '#E2EFE0', 'text' => '#2E6B3E'],
+        ['bg' => '#F6E8D2', 'text' => '#8A5A1B'],
+        ['bg' => '#E8E1F3', 'text' => '#5A3A8A'],
+        ['bg' => '#DDEFEF', 'text' => '#2A6E6E'],
+    ];
+    return $palette[$projectId % count($palette)];
+}
+
+$columnDotColors = ['Pending' => '#999', 'Processing' => '#3B6FD4', 'Review' => '#C98A3A', 'Complete' => '#3FA05C'];
+$priorityColors = ['urgent' => '#C9473F', 'high' => '#C98A3A', 'medium' => '#3B6FD4', 'low' => '#999'];
+
+// Preserve the current filters when switching the Everyone/Mine toggle or a
+// project chip, so clicking one doesn't reset the other.
+function board_filter_url($overrides) {
+    $params = array_merge(['project_id' => $_GET['project_id'] ?? 0, 'mine' => $_GET['mine'] ?? ''], $overrides);
+    $params = array_filter($params, fn($v) => $v !== '' && $v !== 0 && $v !== '0');
+    return '/board.php' . ($params ? '?' . http_build_query($params) : '');
+}
 ?>
-<div class="card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-  <form method="get" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0;">
-    <select name="project_id" onchange="this.form.submit()" style="width:auto;margin-bottom:0;">
-      <option value="0">All projects</option>
-      <?php foreach ($projects as $p): ?>
-        <option value="<?= (int)$p['id'] ?>" <?= $projectFilter === (int)$p['id'] ? 'selected' : '' ?>><?= h($p['name']) ?></option>
-      <?php endforeach; ?>
-    </select>
-    <label style="display:flex;align-items:center;gap:6px;font-size:13px;">
-      <input type="checkbox" name="mine" value="1" onchange="this.form.submit()" <?= $mineOnly ? 'checked' : '' ?> style="width:auto;">
-      Mine only
-    </label>
-  </form>
-</div>
+<div class="sage-wrap">
+  <div class="chip-row">
+    <span class="pill-toggle">
+      <a href="<?= h(board_filter_url(['mine' => ''])) ?>" class="<?= !$mineOnly ? 'active' : '' ?>">Everyone</a>
+      <a href="<?= h(board_filter_url(['mine' => '1'])) ?>" class="<?= $mineOnly ? 'active' : '' ?>">Mine</a>
+    </span>
+    <a href="<?= h(board_filter_url(['project_id' => ''])) ?>" class="chip" style="background:<?= !$projectFilter ? 'var(--maroon)' : '#fff' ?>;color:<?= !$projectFilter ? '#fff' : '#555' ?>;">All projects</a>
+    <?php foreach ($projects as $p): $style = project_chip_style((int)$p['id']); ?>
+      <a href="<?= h(board_filter_url(['project_id' => (int)$p['id']])) ?>" class="chip" style="background:<?= $projectFilter === (int)$p['id'] ? h($style['text']) : h($style['bg']) ?>;color:<?= $projectFilter === (int)$p['id'] ? '#fff' : h($style['text']) ?>;">
+        <span class="chip-dot" style="background:<?= h($style['text']) ?>;"></span><?= h($p['name']) ?>
+      </a>
+    <?php endforeach; ?>
+  </div>
 
-<div id="board-error" style="display:none;background:#fbdede;color:#a52a2a;padding:8px 12px;border-radius:6px;margin-bottom:10px;font-size:13px;"></div>
+  <div id="board-error" style="display:none;background:#fbdede;color:#a52a2a;padding:8px 12px;border-radius:6px;margin-bottom:10px;font-size:13px;"></div>
 
-<div class="board-columns" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;">
-  <?php foreach ($columns as $label => $dbStatus): ?>
-    <div class="board-column" data-column="<?= h($label) ?>" style="background:var(--surface-2,#f7f3ef);border-radius:12px;padding:10px;min-height:120px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;padding:0 2px;">
-        <span style="font-size:13px;font-weight:600;color:var(--charcoal);"><?= h($label) ?></span>
-        <span class="board-col-count" style="font-size:12px;color:#999;"><?= count($byColumn[$label]) ?></span>
-      </div>
-      <div class="board-column-body" style="display:flex;flex-direction:column;gap:8px;min-height:40px;">
-        <?php foreach ($byColumn[$label] as $t):
-          $canMove = (int)$t['assignee_id'] === (int)$u['id'] || is_founder_or_hr($u);
-        ?>
-          <div class="board-card" draggable="<?= $canMove ? 'true' : 'false' ?>" data-task-id="<?= (int)$t['id'] ?>"
-               style="background:#fff;border:1px solid #e6e0d8;border-radius:10px;padding:10px;<?= $canMove ? 'cursor:grab;' : 'opacity:.85;' ?>">
-            <a href="/task_view.php?id=<?= (int)$t['id'] ?>" style="font-size:13px;font-weight:600;color:var(--charcoal);display:block;margin-bottom:6px;text-decoration:none;"><?= h($t['title']) ?></a>
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <span style="background:#f1e4e7;color:var(--deep-maroon);font-size:11px;border-radius:999px;padding:2px 8px;max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><?= h($t['project_name']) ?></span>
-              <span class="board-avatar" title="<?= h($t['assignee_name'] ?: 'Unassigned') ?>" style="width:22px;height:22px;border-radius:50%;background:var(--maroon);color:#fff;font-size:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;"><?= h(board_initials($t['assignee_name'])) ?></span>
+  <div class="board-columns">
+    <?php foreach ($columns as $label => $dbStatus): ?>
+      <div class="board-column" data-column="<?= h($label) ?>">
+        <div class="board-col-head">
+          <span class="dot" style="background:<?= h($columnDotColors[$label]) ?>;"></span>
+          <span class="title"><?= h($label) ?></span>
+          <span class="count board-col-count"><?= count($byColumn[$label]) ?></span>
+        </div>
+        <div class="board-column-body">
+          <?php foreach ($byColumn[$label] as $t):
+            $canMove = (int)$t['assignee_id'] === (int)$u['id'] || is_founder_or_hr($u);
+            $chip = project_chip_style((int)$t['project_id'] ?? 0);
+            $prColor = $priorityColors[$t['priority']] ?? '#999';
+          ?>
+            <div class="board-card" draggable="<?= $canMove ? 'true' : 'false' ?>" data-task-id="<?= (int)$t['id'] ?>" <?= $canMove ? '' : 'style="opacity:.8;"' ?>>
+              <div class="board-card-top">
+                <span class="chip" style="background:<?= h($chip['bg']) ?>;color:<?= h($chip['text']) ?>;"><?= h($t['project_name']) ?></span>
+                <span class="priority-flag" style="color:<?= h($prColor) ?>;"><?= h(ucfirst($t['priority'])) ?></span>
+              </div>
+              <a href="/task_view.php?id=<?= (int)$t['id'] ?>" class="board-card-title"><?= h($t['title']) ?></a>
+              <div class="board-card-foot">
+                <span class="due-pill"><?= $t['due_date'] ? '&#128337; ' . h(date('d M', strtotime($t['due_date']))) : 'No due date' ?></span>
+                <span class="board-avatar" title="<?= h($t['assignee_name'] ?: 'Unassigned') ?>"><?= h(board_initials($t['assignee_name'])) ?></span>
+              </div>
             </div>
-            <?php if ($t['due_date']): ?>
-              <div style="font-size:11px;color:#999;margin-top:6px;"><?= h(date('d M', strtotime($t['due_date']))) ?></div>
-            <?php endif; ?>
-          </div>
-        <?php endforeach; ?>
+          <?php endforeach; ?>
+        </div>
       </div>
-    </div>
-  <?php endforeach; ?>
+    <?php endforeach; ?>
+  </div>
 </div>
-
-<style>
-@media (max-width: 900px) {
-  .board-columns { grid-template-columns: repeat(2, minmax(0,1fr)) !important; }
-}
-@media (max-width: 560px) {
-  .board-columns { grid-template-columns: 1fr !important; }
-}
-.board-card[draggable="true"]:active { cursor: grabbing; }
-.board-column.drag-over { outline: 2px dashed var(--maroon); outline-offset: -2px; }
-</style>
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
