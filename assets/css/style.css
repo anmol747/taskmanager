@@ -522,3 +522,6 @@ label { font-size: 13px; color: var(--charcoal); display: block; margin-bottom: 
 .attendance-clockin-btn { margin-top: 10px; }
 .attendance-clockout-btn { background: var(--charcoal); }
 .attendance-clockout-btn:hover { background: var(--deep-maroon); }
+
+.leave-decline-btn { background: var(--charcoal); margin-left: 6px; }
+.leave-decline-btn:hover { background: var(--deep-maroon); }

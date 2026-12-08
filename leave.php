@@ -1,0 +1,179 @@
+<?php
+$page_title = 'Leave / WFH';
+$active = 'leave';
+require_once __DIR__ . '/includes/layout_top.php';
+
+$u = current_user();
+ensure_leave_requests_table();
+
+$isAdmin = is_founder_or_hr($u);
+$isLead = is_lead($u);
+
+$leaveTypeLabels = ['leave' => 'Leave', 'wfh' => 'WFH'];
+$leaveStatusLabels = ['pending' => 'Pending', 'approved' => 'Approved', 'declined' => 'Declined'];
+$leaveStatusBadge = ['pending' => 'todo', 'approved' => 'done', 'declined' => 'changes_requested'];
+
+$leaveError = '';
+$leaveSuccess = false;
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_request'])) {
+    $type = $_POST['type'] ?? '';
+    $startDate = $_POST['start_date'] ?? '';
+    $endDate = $_POST['end_date'] ?? '';
+    $reason = trim($_POST['reason'] ?? '');
+
+    if (!in_array($type, ['leave', 'wfh'], true)) {
+        $leaveError = 'Please choose a valid request type.';
+    } elseif (!$startDate || !$endDate || !strtotime($startDate) || !strtotime($endDate)) {
+        $leaveError = 'Please provide valid start and end dates.';
+    } elseif (strtotime($endDate) < strtotime($startDate)) {
+        $leaveError = 'End date cannot be before the start date.';
+    } else {
+        $stmt = $pdo->prepare('INSERT INTO leave_requests (user_id, type, start_date, end_date, reason, status) VALUES (?,?,?,?,?,"pending")');
+        $stmt->execute([$u['id'], $type, $startDate, $endDate, $reason !== '' ? $reason : null]);
+        $leaveSuccess = true;
+    }
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['decide_request'])) {
+    $requestId = (int)($_POST['request_id'] ?? 0);
+    $decision = $_POST['decision'] ?? '';
+
+    if ($requestId && in_array($decision, ['approved', 'declined'], true)) {
+        $check = $pdo->prepare('SELECT lr.id, lr.user_id, req_user.reports_to
+            FROM leave_requests lr
+            JOIN users req_user ON req_user.id = lr.user_id
+            WHERE lr.id = ? AND lr.status = "pending"');
+        $check->execute([$requestId]);
+        $row = $check->fetch();
+
+        $canDecide = $row && ($isAdmin || ($isLead && (int)$row['reports_to'] === (int)$u['id']));
+
+        if ($canDecide) {
+            $stmt = $pdo->prepare('UPDATE leave_requests SET status = ?, decided_by = ?, decided_at = NOW() WHERE id = ? AND status = "pending"');
+            $stmt->execute([$decision, $u['id'], $requestId]);
+
+            $verb = $decision === 'approved' ? 'approved' : 'declined';
+            notify_user($row['user_id'], null, $u['name'] . ' ' . $verb . ' your leave/WFH request.', $u['id'], 'my_tasks');
+        }
+    }
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && (isset($_POST['create_request']) || isset($_POST['decide_request']))) {
+    header('Location: /leave.php' . ($leaveSuccess ? '?submitted=1' : ''));
+    exit;
+}
+
+if (($_GET['submitted'] ?? '') === '1') {
+    $leaveSuccess = true;
+}
+
+$myRequestsStmt = $pdo->prepare('SELECT * FROM leave_requests WHERE user_id = ? ORDER BY created_at DESC');
+$myRequestsStmt->execute([$u['id']]);
+$myRequests = $myRequestsStmt->fetchAll();
+
+$pendingApprovals = [];
+if ($isAdmin || $isLead) {
+    $sql = 'SELECT lr.*, req_user.name AS requester_name, req_user.designation AS requester_designation
+        FROM leave_requests lr
+        JOIN users req_user ON req_user.id = lr.user_id
+        WHERE lr.status = "pending"';
+    $params = [];
+    if (!$isAdmin && $isLead) {
+        $sql .= ' AND req_user.reports_to = ?';
+        $params[] = $u['id'];
+    }
+    $sql .= ' ORDER BY lr.created_at ASC';
+    $approvalsStmt = $pdo->prepare($sql);
+    $approvalsStmt->execute($params);
+    $pendingApprovals = $approvalsStmt->fetchAll();
+}
+?>
+<div class="card">
+  <h3 style="margin-top:0;">Request Leave / WFH</h3>
+  <?php if ($leaveSuccess): ?>
+    <p style="background:#e6f7ec;color:#1a7a3f;padding:10px 14px;border-radius:8px;font-size:14px;">Request submitted.</p>
+  <?php endif; ?>
+  <?php if ($leaveError): ?>
+    <p style="background:#fbdede;color:#a52a2a;padding:10px 14px;border-radius:8px;font-size:14px;"><?= h($leaveError) ?></p>
+  <?php endif; ?>
+  <form method="post">
+    <div class="form-row">
+      <div>
+        <label>Type</label>
+        <select name="type" required>
+          <option value="leave">Leave</option>
+          <option value="wfh">WFH</option>
+        </select>
+      </div>
+      <div>
+        <label>Start date</label>
+        <input type="date" name="start_date" required>
+      </div>
+      <div>
+        <label>End date</label>
+        <input type="date" name="end_date" required>
+      </div>
+    </div>
+    <label>Reason</label>
+    <textarea name="reason" rows="3" placeholder="Optional"></textarea>
+    <input type="hidden" name="create_request" value="1">
+    <button class="btn" type="submit">Submit request</button>
+  </form>
+</div>
+
+<?php if ($isAdmin || $isLead): ?>
+<div class="card">
+  <h3 style="margin-top:0;"><?= $isAdmin ? 'Pending Approvals (All)' : 'Pending Approvals (Your Team)' ?></h3>
+  <table>
+    <tr><th>Requester</th><th>Type</th><th>Start</th><th>End</th><th>Reason</th><th>Actions</th></tr>
+    <?php if (!$pendingApprovals): ?>
+      <tr><td colspan="6">No pending requests.</td></tr>
+    <?php endif; ?>
+    <?php foreach ($pendingApprovals as $r): ?>
+      <tr>
+        <td><?= h($r['requester_name']) ?><?= $r['requester_designation'] ? ' (' . h($r['requester_designation']) . ')' : '' ?></td>
+        <td><?= h($leaveTypeLabels[$r['type']] ?? $r['type']) ?></td>
+        <td><?= h(date('d M Y', strtotime($r['start_date']))) ?></td>
+        <td><?= h(date('d M Y', strtotime($r['end_date']))) ?></td>
+        <td><?= h($r['reason'] ?: '—') ?></td>
+        <td>
+          <form method="post" style="display:inline">
+            <input type="hidden" name="request_id" value="<?= (int)$r['id'] ?>">
+            <input type="hidden" name="decision" value="approved">
+            <input type="hidden" name="decide_request" value="1">
+            <button class="btn" type="submit">Approve</button>
+          </form>
+          <form method="post" style="display:inline">
+            <input type="hidden" name="request_id" value="<?= (int)$r['id'] ?>">
+            <input type="hidden" name="decision" value="declined">
+            <input type="hidden" name="decide_request" value="1">
+            <button class="btn leave-decline-btn" type="submit">Decline</button>
+          </form>
+        </td>
+      </tr>
+    <?php endforeach; ?>
+  </table>
+</div>
+<?php endif; ?>
+
+<div class="card">
+  <h3 style="margin-top:0;">My Requests</h3>
+  <table>
+    <tr><th>Type</th><th>Start</th><th>End</th><th>Reason</th><th>Status</th></tr>
+    <?php if (!$myRequests): ?>
+      <tr><td colspan="5">No requests yet.</td></tr>
+    <?php endif; ?>
+    <?php foreach ($myRequests as $r): ?>
+      <tr>
+        <td><?= h($leaveTypeLabels[$r['type']] ?? $r['type']) ?></td>
+        <td><?= h(date('d M Y', strtotime($r['start_date']))) ?></td>
+        <td><?= h(date('d M Y', strtotime($r['end_date']))) ?></td>
+        <td><?= h($r['reason'] ?: '—') ?></td>
+        <td><span class="badge badge-<?= h($leaveStatusBadge[$r['status']] ?? 'todo') ?>"><?= h($leaveStatusLabels[$r['status']] ?? $r['status']) ?></span></td>
+      </tr>
+    <?php endforeach; ?>
+  </table>
+</div>
+
+<?php require_once __DIR__ . '/includes/layout_bottom.php'; ?>

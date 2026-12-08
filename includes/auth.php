@@ -223,3 +223,23 @@ function ensure_attendance_table() {
         UNIQUE KEY uniq_user_date (user_id, date)
     )");
 }
+
+// Self-healing: create the leave_requests table the first time it's needed,
+// so this feature doesn't require a manual schema.sql re-import on the live DB.
+function ensure_leave_requests_table() {
+    global $pdo;
+    $pdo->exec("CREATE TABLE IF NOT EXISTS leave_requests (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NOT NULL,
+        type ENUM('leave','wfh') NOT NULL,
+        start_date DATE NOT NULL,
+        end_date DATE NOT NULL,
+        reason TEXT DEFAULT NULL,
+        status ENUM('pending','approved','declined') NOT NULL DEFAULT 'pending',
+        decided_by INT DEFAULT NULL,
+        decided_at DATETIME DEFAULT NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        INDEX (user_id, status),
+        INDEX (status)
+    )");
+}

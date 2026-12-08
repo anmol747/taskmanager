@@ -126,3 +126,20 @@ CREATE TABLE attendance (
   UNIQUE KEY uniq_user_date (user_id, date),
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
+
+-- Leave / WFH requests — one row per request, approved/declined by a manager
+-- (for their own direct reports) or an admin (for anyone).
+CREATE TABLE leave_requests (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  type ENUM('leave','wfh') NOT NULL,
+  start_date DATE NOT NULL,
+  end_date DATE NOT NULL,
+  reason TEXT DEFAULT NULL,
+  status ENUM('pending','approved','declined') NOT NULL DEFAULT 'pending',
+  decided_by INT DEFAULT NULL,
+  decided_at DATETIME DEFAULT NULL,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (decided_by) REFERENCES users(id) ON DELETE SET NULL
+);
