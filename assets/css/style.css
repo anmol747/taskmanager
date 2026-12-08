@@ -6,6 +6,15 @@
   --ink: #262626;
   --blush: #F3E3E3;
   --warm-white: #F6F2F0;
+  /* Tallo-reference accents: mint sidebar surface + dark teal primary action,
+     used alongside the maroon brand tokens above (maroon stays for badges,
+     warnings and a few status accents; teal is the new primary/active color). */
+  --mint-sidebar: #E8F1EA;
+  --mint-sidebar-border: #D7E6DA;
+  --mint-hover: #DCEBE0;
+  --teal: #1C4A43;
+  --teal-dark: #123430;
+  --sidebar-text: #5B6B61;
 }
 
 * { box-sizing: border-box; }
@@ -132,7 +141,7 @@ a:hover { text-decoration: underline; }
 }
 .sidebar {
   width: clamp(220px, 16vw, 260px);
-  background: #fff;
+  background: var(--mint-sidebar);
   color: var(--ink);
   padding: 16px 12px;
   box-sizing: border-box;
@@ -141,24 +150,33 @@ a:hover { text-decoration: underline; }
   overflow-x: hidden;
   height: 100%;
   border-radius: 18px;
-  box-shadow: 0 10px 30px rgba(0,0,0,0.08);
-  border: 1px solid #EFEAE4;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.06);
+  border: 1px solid var(--mint-sidebar-border);
 }
 .sidebar .brand {
   padding: 4px 8px 16px;
   font-size: 17px;
   font-weight: bold;
   color: var(--ink);
-  border-bottom: 1px solid #F0EBE5;
+  border-bottom: 1px solid var(--mint-sidebar-border);
   margin-bottom: 10px;
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
+.sidebar-section-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #8AA092;
+  padding: 14px 12px 6px;
+}
+.sidebar-section-label:first-of-type { padding-top: 4px; }
 .brand-logo { display: flex; align-items: center; gap: 10px; }
 .brand-logo img { width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0; }
 .brand-mark {
-  width: 28px; height: 28px; border-radius: 9px; background: var(--maroon); color: #fff;
+  width: 28px; height: 28px; border-radius: 9px; background: var(--teal); color: #fff;
   display: inline-flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 800; flex-shrink: 0;
 }
 .sidebar a {
@@ -166,22 +184,22 @@ a:hover { text-decoration: underline; }
   display: flex;
   align-items: center;
   gap: 10px;
-  color: #6b6560;
+  color: var(--sidebar-text);
   font-weight: 600;
   font-size: 14px;
   padding: 10px 12px;
   margin: 2px 0;
-  border-radius: 10px;
+  border-radius: 999px;
   background-color: transparent;
   transition: background-color 0.18s ease, color 0.18s ease;
 }
 .sidebar a:hover {
-  background-color: #F5F2EC;
+  background-color: var(--mint-hover);
   color: var(--ink);
   text-decoration: none;
 }
 .sidebar a.active {
-  background-color: var(--ink);
+  background-color: var(--teal);
   color: #fff;
   text-decoration: none;
 }
@@ -207,7 +225,9 @@ a:hover { text-decoration: underline; }
   gap: 10px;
 }
 .topbar-left { display: flex; align-items: center; gap: 10px; }
-.topbar h2 { margin: 0; color: var(--ink); }
+.topbar h2 { margin: 0; color: var(--ink); font-size: 18px; font-weight: 700; }
+.topbar-breadcrumb { color: #9A948B; font-weight: 500; }
+.topbar-breadcrumb-sep { margin: 0 4px; color: #C9C2B8; }
 .topbar-user { display: flex; align-items: center; gap: 14px; font-size: 14px; }
 .user-chip { display: flex; align-items: center; gap: 10px; }
 .user-avatar {
@@ -314,7 +334,7 @@ th { color: #948C83; font-weight: 700; background: transparent; text-transform: 
 
 .btn {
   display: inline-block;
-  background: var(--ink);
+  background: var(--teal);
   color: #fff;
   border: none;
   padding: 10px 18px;
@@ -325,7 +345,7 @@ th { color: #948C83; font-weight: 700; background: transparent; text-transform: 
   white-space: nowrap;
   flex-shrink: 0;
 }
-.btn:hover { background: var(--maroon); }
+.btn:hover { background: var(--teal-dark); }
 
 input[type=text], input[type=email], input[type=password], input[type=date], input[type=datetime-local], select, textarea {
   width: 100%;
@@ -338,8 +358,8 @@ input[type=text], input[type=email], input[type=password], input[type=date], inp
 }
 input[type=text]:focus, input[type=email]:focus, input[type=password]:focus, input[type=date]:focus, input[type=datetime-local]:focus, select:focus, textarea:focus {
   outline: none;
-  border-color: var(--maroon);
-  box-shadow: 0 0 0 3px rgba(123,19,21,0.12);
+  border-color: var(--teal);
+  box-shadow: 0 0 0 3px rgba(28,74,67,0.12);
 }
 label { font-size: 13px; color: var(--charcoal); display: block; margin-bottom: 4px; }
 
@@ -361,7 +381,7 @@ label { font-size: 13px; color: var(--charcoal); display: block; margin-bottom: 
   margin-bottom: 14px;
   background: #fff;
 }
-.rte:focus-within { border-color: var(--maroon); box-shadow: 0 0 0 3px rgba(123,19,21,0.12); }
+.rte:focus-within { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(28,74,67,0.12); }
 .rte-toolbar {
   display: flex; gap: 4px; flex-wrap: wrap;
   padding: 6px 8px;
@@ -496,8 +516,8 @@ label { font-size: 13px; color: var(--charcoal); display: block; margin-bottom: 
 }
 .btn-edit-user {
   background: #fff;
-  border: 1px solid var(--maroon);
-  color: var(--maroon);
+  border: 1px solid var(--teal);
+  color: var(--teal);
   border-radius: 6px;
   cursor: pointer;
 }
@@ -529,7 +549,7 @@ label { font-size: 13px; color: var(--charcoal); display: block; margin-bottom: 
   line-height: 1;
   margin-left: auto;
 }
-.sidebar a.active .nav-badge { background: #fff; color: var(--ink); }
+.sidebar a.active .nav-badge { background: #fff; color: var(--teal); }
 
 .attendance-clockin-btn { margin-top: 10px; }
 .attendance-clockout-btn { background: var(--charcoal); }
@@ -544,7 +564,7 @@ label { font-size: 13px; color: var(--charcoal); display: block; margin-bottom: 
 
 .pill-toggle { display: inline-flex; background: #fff; border-radius: 8px; padding: 3px; }
 .pill-toggle a { display: inline-block; padding: 5px 12px; font-size: 13px; border-radius: 6px; color: #777; }
-.pill-toggle a.active { background: var(--maroon); color: #fff; }
+.pill-toggle a.active { background: var(--teal); color: #fff; }
 .pill-toggle a:hover { text-decoration: none; }
 
 .chip-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; align-items: center; }
@@ -599,8 +619,8 @@ label { font-size: 13px; color: var(--charcoal); display: block; margin-bottom: 
   font-variant-numeric: tabular-nums; letter-spacing: 1px;
 }
 .timer-meta { color: var(--charcoal); font-size: 13px; margin-top: 2px; }
-.timer-start-btn { background: var(--maroon); }
-.timer-start-btn:hover { background: var(--deep-maroon); }
+.timer-start-btn { background: var(--teal); }
+.timer-start-btn:hover { background: var(--teal-dark); }
 .timer-stop-btn { background: var(--charcoal); }
 .timer-stop-btn:hover { background: var(--deep-maroon); }
 .timer-pulse-dot {
@@ -622,8 +642,8 @@ label { font-size: 13px; color: var(--charcoal); display: block; margin-bottom: 
 .reports-filter-form .form-field { display: flex; flex-direction: column; gap: 4px; }
 .reports-filter-form .form-field label { font-size: 12px; color: #777; }
 .reports-filter-form input[type="date"] { width: auto; margin-bottom: 0; }
-.reports-export-btn { background: #fff; color: var(--maroon); border: 1px solid var(--maroon); }
-.reports-export-btn:hover { background: var(--blush); }
+.reports-export-btn { background: #fff; color: var(--teal); border: 1px solid var(--teal); }
+.reports-export-btn:hover { background: var(--mint-hover); }
 .reports-table-wrap { overflow-x: auto; }
 .reports-table-totals td, .reports-table-totals th { font-weight: bold; background: #F7F6F1; }
 .trend-pill { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; border-radius: 999px; padding: 3px 10px; font-weight: bold; }
@@ -676,7 +696,7 @@ label { font-size: 13px; color: var(--charcoal); display: block; margin-bottom: 
 }
 #global-search-input:focus {
   outline: none;
-  border-color: var(--maroon);
+  border-color: var(--teal);
 }
 .global-search-results {
   position: absolute;

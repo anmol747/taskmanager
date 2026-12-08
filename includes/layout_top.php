@@ -36,6 +36,7 @@ $nav_badge_counts = get_unread_counts($u['id']);
       <span class="brand-logo"><span class="brand-mark">O</span>Task Manager</span>
       <label for="nav-toggle" class="nav-toggle-btn nav-toggle-close" aria-label="Close menu">&times;</label>
     </div>
+    <div class="sidebar-section-label">Plan</div>
     <a href="/dashboard.php" class="<?= ($active ?? '') === 'dashboard' ? 'active' : '' ?>"><span class="nav-ico">&#127968;</span>Home</a>
     <a href="/assign_task.php" class="<?= ($active ?? '') === 'assign_task' ? 'active' : '' ?>"><span class="nav-ico">&#10133;</span>Assign Task</a>
     <a href="/my_tasks.php" class="<?= ($active ?? '') === 'my_tasks' ? 'active' : '' ?>"><span class="nav-ico">&#128203;</span>My Tasks<?php if ($nav_badge_counts['my_tasks'] > 0): ?> <span class="nav-badge" id="nav-badge-my_tasks"><?= (int)$nav_badge_counts['my_tasks'] ?></span><?php endif; ?></a>
@@ -45,13 +46,19 @@ $nav_badge_counts = get_unread_counts($u['id']);
     <a href="/tasks.php" class="<?= ($active ?? '') === 'tasks' ? 'active' : '' ?>"><span class="nav-ico">&#9989;</span>Team Tasks<?php if ($nav_badge_counts['tasks'] > 0): ?> <span class="nav-badge" id="nav-badge-tasks"><?= (int)$nav_badge_counts['tasks'] ?></span><?php endif; ?></a>
     <?php endif; ?>
     <a href="/time_tracking.php" class="<?= ($active ?? '') === 'time_tracking' ? 'active' : '' ?>"><span class="nav-ico">&#9201;</span>Time Tracking</a>
+
+    <div class="sidebar-section-label">Attendance</div>
     <a href="/attendance.php" class="<?= ($active ?? '') === 'attendance' ? 'active' : '' ?>"><span class="nav-ico">&#128197;</span>Attendance</a>
     <a href="/leave.php" class="<?= ($active ?? '') === 'leave' ? 'active' : '' ?>"><span class="nav-ico">&#127958;</span>Leave / WFH</a>
     <a href="/reports.php" class="<?= ($active ?? '') === 'reports' ? 'active' : '' ?>"><span class="nav-ico">&#128201;</span>Reports</a>
+
     <?php if ($u['role'] === 'admin'): ?>
+    <div class="sidebar-section-label">Admin</div>
     <a href="/users.php" class="<?= ($active ?? '') === 'users' ? 'active' : '' ?>"><span class="nav-ico">&#128101;</span>Team Members</a>
     <a href="/departments.php" class="<?= ($active ?? '') === 'departments' ? 'active' : '' ?>"><span class="nav-ico">&#127970;</span>Departments</a>
     <?php endif; ?>
+
+    <div class="sidebar-section-label">Account</div>
     <a href="/account.php" class="<?= ($active ?? '') === 'account' ? 'active' : '' ?>"><span class="nav-ico">&#128274;</span>Change Password</a>
   </div>
   <label for="nav-toggle" class="nav-toggle-overlay"></label>
@@ -62,7 +69,7 @@ $nav_badge_counts = get_unread_counts($u['id']);
     <div class="topbar">
       <div class="topbar-left">
         <label for="nav-toggle" class="nav-toggle-btn" aria-label="Open menu">&#9776;</label>
-        <h2><?= h($page_title ?? '') ?></h2>
+        <h2><span class="topbar-breadcrumb">Task Manager<span class="topbar-breadcrumb-sep">/</span></span><?= h($page_title ?? '') ?></h2>
       </div>
       <div class="topbar-search">
         <input type="text" id="global-search-input" placeholder="Search employees, projects, tasks…" autocomplete="off">

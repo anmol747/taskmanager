@@ -126,7 +126,7 @@ function board_filter_url($overrides) {
       <a href="<?= h(board_filter_url(['mine' => ''])) ?>" class="<?= !$mineOnly ? 'active' : '' ?>">Everyone</a>
       <a href="<?= h(board_filter_url(['mine' => '1'])) ?>" class="<?= $mineOnly ? 'active' : '' ?>">Mine</a>
     </span>
-    <a href="<?= h(board_filter_url(['project_id' => ''])) ?>" class="chip" style="background:<?= !$projectFilter ? 'var(--maroon)' : '#fff' ?>;color:<?= !$projectFilter ? '#fff' : '#555' ?>;">All projects</a>
+    <a href="<?= h(board_filter_url(['project_id' => ''])) ?>" class="chip" style="background:<?= !$projectFilter ? 'var(--teal)' : '#fff' ?>;color:<?= !$projectFilter ? '#fff' : '#555' ?>;">All projects</a>
     <?php foreach ($projects as $p): $style = project_chip_style((int)$p['id']); ?>
       <a href="<?= h(board_filter_url(['project_id' => (int)$p['id']])) ?>" class="chip" style="background:<?= $projectFilter === (int)$p['id'] ? h($style['text']) : h($style['bg']) ?>;color:<?= $projectFilter === (int)$p['id'] ? '#fff' : h($style['text']) ?>;">
         <span class="chip-dot" style="background:<?= h($style['text']) ?>;"></span><?= h($p['name']) ?>
