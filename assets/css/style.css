@@ -23,7 +23,7 @@
 body {
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, Helvetica, sans-serif;
-  background: #FCF5EA;
+  background: #F4F1EA;
   color: var(--ink);
 }
 
@@ -213,7 +213,7 @@ a:hover { text-decoration: underline; }
   overflow-y: auto;
   overflow-x: hidden;
   height: 100%;
-  background: #FCF5EA;
+  background: #F4F1EA;
   border-radius: 18px;
   position: relative;
   z-index: 0;
