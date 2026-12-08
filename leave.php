@@ -37,6 +37,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_request'])) {
         $stmt = $pdo->prepare('INSERT INTO leave_requests (user_id, type, start_date, end_date, reason, status) VALUES (?,?,?,?,?,"pending")');
         $stmt->execute([$u['id'], $type, $startDate, $endDate, $reason !== '' ? $reason : null]);
         $leaveSuccess = true;
+
+        // Notify whoever can actually approve this: the requester's direct
+        // manager (reports_to), going "up the chain" to Founder/HR when no
+        // manager is set (or the person set as reports_to isn't a
+        // manager/admin and so couldn't approve it anyway) - same approver
+        // rule as $canDecide below.
+        $notifyMsg = $u['name'] . ' requested ' . ($type === 'wfh' ? 'WFH' : 'Leave')
+            . ' (' . date('d M', strtotime($startDate)) . ' - ' . date('d M', strtotime($endDate)) . ').';
+
+        $repStmt = $pdo->prepare('SELECT m.id, m.role FROM users req LEFT JOIN users m ON m.id = req.reports_to WHERE req.id = ?');
+        $repStmt->execute([$u['id']]);
+        $mgrRow = $repStmt->fetch();
+
+        if ($mgrRow && $mgrRow['id'] && in_array($mgrRow['role'], ['manager', 'admin'], true)) {
+            notify_user($mgrRow['id'], null, $notifyMsg, $u['id'], 'my_tasks');
+        } else {
+            $admins = $pdo->query("SELECT id FROM users WHERE role = 'admin' AND active = 1")->fetchAll(PDO::FETCH_COLUMN);
+            foreach ($admins as $adminId) {
+                notify_user($adminId, null, $notifyMsg, $u['id'], 'my_tasks');
+            }
+        }
     }
 }
 
