@@ -46,6 +46,7 @@ $nav_badge_counts = get_unread_counts($u['id']);
     <a href="/tasks.php" class="<?= ($active ?? '') === 'tasks' ? 'active' : '' ?>">Team Tasks<?php if ($nav_badge_counts['tasks'] > 0): ?> <span class="nav-badge" id="nav-badge-tasks"><?= (int)$nav_badge_counts['tasks'] ?></span><?php endif; ?></a>
     <?php endif; ?>
     <a href="/time_tracking.php" class="<?= ($active ?? '') === 'time_tracking' ? 'active' : '' ?>">Time Tracking</a>
+    <a href="/notes.php" class="<?= ($active ?? '') === 'notes' ? 'active' : '' ?>">Notes</a>
 
     <div class="sidebar-section-label">Attendance</div>
     <a href="/attendance.php" class="<?= ($active ?? '') === 'attendance' ? 'active' : '' ?>">Attendance</a>

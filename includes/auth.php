@@ -305,6 +305,24 @@ function ensure_leave_requests_table() {
     )");
 }
 
+// Self-healing: create the notes table the first time it's needed, so this
+// feature doesn't require a manual schema.sql re-import on the live DB.
+// Each user's notes are private to them - a personal space for reminders,
+// important points, or tasks to self.
+function ensure_notes_table() {
+    global $pdo;
+    $pdo->exec("CREATE TABLE IF NOT EXISTS notes (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NOT NULL,
+        title VARCHAR(255) DEFAULT NULL,
+        content TEXT NOT NULL,
+        is_important TINYINT(1) NOT NULL DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        INDEX (user_id, is_important)
+    )");
+}
+
 // Self-healing: create the time_entries table the first time it's needed,
 // so this feature doesn't require a manual schema.sql re-import on the live DB.
 function ensure_time_entries_table() {
