@@ -118,6 +118,42 @@ if ($isAdmin || $isLead) {
     $teamStmt->execute($params);
     $teamRows = $teamStmt->fetchAll();
 }
+
+// Team Attendance Calendar (Founder/HR/Team Lead only): pick any teammate
+// and browse their attendance for any past month, same calendar UI as the
+// personal one below. Admins/HR see everyone active; a Team Lead only sees
+// active users in their own department (same scoping as the team table).
+$viewableUsers = [];
+if ($isAdmin) {
+    $viewableUsers = $pdo->query('SELECT id, name FROM users WHERE active = 1 ORDER BY name')->fetchAll();
+} elseif ($isLead) {
+    $vuStmt = $pdo->prepare('SELECT id, name FROM users WHERE active = 1 AND department_id = ? ORDER BY name');
+    $vuStmt->execute([$u['department_id']]);
+    $viewableUsers = $vuStmt->fetchAll();
+}
+
+$viewUserId = null;
+$viewUserName = null;
+$viewCalAttendanceByDate = [];
+if ($isAdmin || $isLead) {
+    $viewableUserIds = array_column($viewableUsers, 'id');
+    $viewUserId = isset($_GET['view_user']) ? (int) $_GET['view_user'] : $u['id'];
+    if (!in_array($viewUserId, $viewableUserIds, true)) {
+        $viewUserId = $viewableUserIds[0] ?? $u['id'];
+    }
+    foreach ($viewableUsers as $vUser) {
+        if ((int) $vUser['id'] === (int) $viewUserId) {
+            $viewUserName = $vUser['name'];
+            break;
+        }
+    }
+
+    $viewCalAttendanceStmt = $pdo->prepare('SELECT * FROM attendance WHERE user_id = ? AND date BETWEEN ? AND ?');
+    $viewCalAttendanceStmt->execute([$viewUserId, $monthStart, $monthEnd]);
+    foreach ($viewCalAttendanceStmt->fetchAll() as $r) {
+        $viewCalAttendanceByDate[$r['date']] = $r;
+    }
+}
 // Status dot colors — same palette language as the Board and the Horalo
 // reference attendance view (green/amber/blue/gray dots, not maroon badges).
 function attendance_status_dot($clockIn, $clockOut) {
@@ -180,6 +216,64 @@ function attendance_status_dot($clockIn, $clockOut) {
       </tr>
     <?php endforeach; ?>
   </table>
+</div>
+<?php endif; ?>
+
+<?php if ($isAdmin || $isLead): ?>
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+    <h3 style="margin:0;">Team Attendance Calendar</h3>
+    <form method="get" style="margin:0;">
+      <input type="hidden" name="month" value="<?= h($monthParam) ?>">
+      <select name="view_user" onchange="this.form.submit()" style="padding:6px 10px;border-radius:8px;border:1px solid #ddd;font-size:13px;">
+        <?php foreach ($viewableUsers as $vUser): ?>
+          <option value="<?= (int) $vUser['id'] ?>"<?= (int) $vUser['id'] === (int) $viewUserId ? ' selected' : '' ?>><?= h($vUser['name']) ?></option>
+        <?php endforeach; ?>
+      </select>
+    </form>
+    <div class="pill-toggle">
+      <a href="?month=<?= h($prevMonthParam) ?>&view_user=<?= (int) $viewUserId ?>">&laquo; Prev</a>
+      <span style="padding:5px 12px;font-size:13px;font-weight:bold;color:var(--ink);"><?= h($calMonthLabel) ?></span>
+      <a href="?month=<?= h($nextMonthParam) ?>&view_user=<?= (int) $viewUserId ?>">Next &raquo;</a>
+    </div>
+  </div>
+  <div class="calendar-grid">
+    <?php foreach (['Mon','Tue','Wed','Thu','Fri','Sat','Sun'] as $dayLabel): ?>
+      <div class="calendar-weekday"><?= h($dayLabel) ?></div>
+    <?php endforeach; ?>
+    <?php for ($i = 1; $i < $firstWeekday; $i++): ?>
+      <div class="calendar-cell is-outside"></div>
+    <?php endfor; ?>
+    <?php for ($day = 1; $day <= $daysInMonth; $day++):
+      $cellDate = sprintf('%04d-%02d-%02d', $calYear, $calMonth, $day);
+      $isToday = $cellDate === $today;
+      $holiday = $calHolidaysByDate[$cellDate] ?? null;
+      $viewAttendanceRow = $viewCalAttendanceByDate[$cellDate] ?? null;
+      $cellClasses = 'calendar-cell';
+      if ($isToday) $cellClasses .= ' is-today';
+      if ($holiday) $cellClasses .= ' is-holiday';
+    ?>
+      <div class="<?= h($cellClasses) ?>">
+        <span class="calendar-day-num"><?= $day ?></span>
+        <?php if ($viewAttendanceRow && $viewAttendanceRow['clock_in']): [, $dotColor] = attendance_status_dot($viewAttendanceRow['clock_in'], $viewAttendanceRow['clock_out']); ?>
+          <span class="status-dot-badge"><span class="dot" style="background:<?= h($dotColor) ?>;"></span></span>
+          <div style="font-size:10px;color:#999;line-height:1.3;">
+            <?= h(date('h:i A', strtotime($viewAttendanceRow['clock_in']))) ?><?= $viewAttendanceRow['clock_out'] ? ' – ' . h(date('h:i A', strtotime($viewAttendanceRow['clock_out']))) : '' ?>
+          </div>
+        <?php else: ?>
+          <span class="status-dot-badge"><span class="dot" style="background:#ccc;"></span></span>
+        <?php endif; ?>
+        <?php if ($holiday): ?>
+          <div class="calendar-holiday-name"><?= h($holiday['name']) ?></div>
+        <?php endif; ?>
+      </div>
+    <?php endfor; ?>
+    <?php
+      $viewTrailing = (7 - (($firstWeekday - 1 + $daysInMonth) % 7)) % 7;
+      for ($i = 0; $i < $viewTrailing; $i++): ?>
+      <div class="calendar-cell is-outside"></div>
+    <?php endfor; ?>
+  </div>
 </div>
 <?php endif; ?>
 
