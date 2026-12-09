@@ -12,6 +12,10 @@
     <button type="button" id="notes-fab-close" class="notes-fab-close" aria-label="Close">&times;</button>
   </div>
   <div class="notes-fab-add">
+    <select id="notes-fab-project">
+      <option value="">No project</option>
+    </select>
+    <input type="text" id="notes-fab-title" placeholder="Title (optional)">
     <textarea id="notes-fab-input" rows="2" placeholder="Write a quick note..."></textarea>
     <div class="notes-fab-add-row">
       <label><input type="checkbox" id="notes-fab-important"> Important</label>
@@ -26,16 +30,36 @@
   var fab = document.getElementById('notes-fab');
   var panel = document.getElementById('notes-fab-panel');
   var closeBtn = document.getElementById('notes-fab-close');
+  var projectSelect = document.getElementById('notes-fab-project');
+  var titleInput = document.getElementById('notes-fab-title');
   var input = document.getElementById('notes-fab-input');
   var importantBox = document.getElementById('notes-fab-important');
   var saveBtn = document.getElementById('notes-fab-save');
   var list = document.getElementById('notes-fab-list');
   if (!fab || !panel) { return; }
 
+  var projectsLoaded = false;
+
   function escapeHtml(str) {
     var div = document.createElement('div');
     div.textContent = str || '';
     return div.innerHTML;
+  }
+
+  function loadProjects() {
+    if (projectsLoaded) { return; }
+    projectsLoaded = true;
+    fetch('/notes_quick.php?projects=1')
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        (data.projects || []).forEach(function (p) {
+          var opt = document.createElement('option');
+          opt.value = p.id;
+          opt.textContent = p.name + ' (' + p.code + ')';
+          projectSelect.appendChild(opt);
+        });
+      })
+      .catch(function () {});
   }
 
   function loadNotes() {
@@ -51,10 +75,16 @@
         list.innerHTML = notes.map(function (n) {
           var titleHtml = n.title ? '<div class="notes-fab-item-title">' + escapeHtml(n.title) + '</div>' : '';
           var starClass = n.is_important == 1 ? 'notes-fab-star active' : 'notes-fab-star';
-          return '<div class="notes-fab-item' + (n.is_important == 1 ? ' important' : '') + '" data-id="' + n.id + '">'
-            + '<div class="notes-fab-item-body">' + titleHtml
-            + '<div class="notes-fab-item-content">' + escapeHtml(n.content) + '</div></div>'
+          var completeClass = n.is_complete == 1 ? 'notes-fab-check active' : 'notes-fab-check';
+          var tagsHtml = '';
+          if (n.is_complete == 1) { tagsHtml += '<span class="notes-fab-tag done">Completed</span>'; }
+          if (n.project_name) { tagsHtml += '<span class="notes-fab-tag proj">' + escapeHtml(n.project_name) + '</span>'; }
+          var dateHtml = '<div class="notes-fab-item-date">' + escapeHtml(n.created_at ? n.created_at.substring(0, 10) : '') + '</div>';
+          return '<div class="notes-fab-item' + (n.is_important == 1 ? ' important' : '') + (n.is_complete == 1 ? ' complete' : '') + '" data-id="' + n.id + '">'
+            + '<div class="notes-fab-item-body">' + (tagsHtml ? '<div class="notes-fab-tags">' + tagsHtml + '</div>' : '') + titleHtml
+            + '<div class="notes-fab-item-content">' + escapeHtml(n.content) + '</div>' + dateHtml + '</div>'
             + '<div class="notes-fab-item-actions">'
+            + '<button type="button" class="' + completeClass + '" data-action="complete" data-id="' + n.id + '" title="Mark complete">&#10003;</button>'
             + '<button type="button" class="' + starClass + '" data-action="star" data-id="' + n.id + '" title="Toggle important">&#9733;</button>'
             + '<button type="button" class="notes-fab-del" data-action="delete" data-id="' + n.id + '" title="Delete">&times;</button>'
             + '</div></div>';
@@ -68,7 +98,7 @@
   fab.addEventListener('click', function () {
     var opening = panel.style.display === 'none';
     panel.style.display = opening ? 'flex' : 'none';
-    if (opening) { loadNotes(); }
+    if (opening) { loadProjects(); loadNotes(); }
   });
 
   closeBtn.addEventListener('click', function () { panel.style.display = 'none'; });
@@ -80,12 +110,20 @@
     fetch('/notes_quick.php', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'add', content: content, is_important: importantBox.checked }),
+      body: JSON.stringify({
+        action: 'add',
+        project_id: projectSelect.value,
+        title: titleInput.value.trim(),
+        content: content,
+        is_important: importantBox.checked,
+      }),
     })
       .then(function (res) { return res.json(); })
       .then(function () {
         input.value = '';
+        titleInput.value = '';
         importantBox.checked = false;
+        projectSelect.value = '';
         loadNotes();
       })
       .finally(function () { saveBtn.disabled = false; });
@@ -109,6 +147,12 @@
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'toggle_important', id: id }),
+      }).then(loadNotes);
+    } else if (action === 'complete') {
+      fetch('/notes_quick.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'toggle_complete', id: id }),
       }).then(loadNotes);
     }
   });

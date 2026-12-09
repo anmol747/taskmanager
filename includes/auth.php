@@ -309,18 +309,32 @@ function ensure_leave_requests_table() {
 // feature doesn't require a manual schema.sql re-import on the live DB.
 // Each user's notes are private to them - a personal space for reminders,
 // important points, or tasks to self.
+// Also self-heals an older install (from before project_id/is_complete
+// existed) by adding those columns if they're missing.
 function ensure_notes_table() {
     global $pdo;
     $pdo->exec("CREATE TABLE IF NOT EXISTS notes (
         id INT AUTO_INCREMENT PRIMARY KEY,
         user_id INT NOT NULL,
+        project_id INT DEFAULT NULL,
         title VARCHAR(255) DEFAULT NULL,
         content TEXT NOT NULL,
         is_important TINYINT(1) NOT NULL DEFAULT 0,
+        is_complete TINYINT(1) NOT NULL DEFAULT 0,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         INDEX (user_id, is_important)
     )");
+    try {
+        $pdo->exec("ALTER TABLE notes ADD COLUMN project_id INT DEFAULT NULL");
+    } catch (PDOException $e) {
+        // Column already exists on a fresh install (or genuinely failed) - either way, ignore.
+    }
+    try {
+        $pdo->exec("ALTER TABLE notes ADD COLUMN is_complete TINYINT(1) NOT NULL DEFAULT 0");
+    } catch (PDOException $e) {
+        // Column already exists on a fresh install (or genuinely failed) - either way, ignore.
+    }
 }
 
 // Self-healing: create the time_entries table the first time it's needed,

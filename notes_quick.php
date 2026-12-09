@@ -18,7 +18,16 @@ ensure_notes_table();
 $method = $_SERVER['REQUEST_METHOD'];
 
 if ($method === 'GET') {
-    $stmt = $pdo->prepare('SELECT id, title, content, is_important, updated_at FROM notes WHERE user_id = ? ORDER BY is_important DESC, updated_at DESC LIMIT 50');
+    if (isset($_GET['projects'])) {
+        $projects = $pdo->query('SELECT id, name, code FROM projects ORDER BY name')->fetchAll(PDO::FETCH_ASSOC);
+        echo json_encode(['projects' => $projects]);
+        exit;
+    }
+    $stmt = $pdo->prepare('SELECT n.id, n.title, n.content, n.is_important, n.is_complete, n.updated_at, n.created_at,
+        p.name AS project_name, p.code AS project_code
+        FROM notes n LEFT JOIN projects p ON p.id = n.project_id
+        WHERE n.user_id = ?
+        ORDER BY n.is_complete ASC, n.is_important DESC, n.updated_at DESC LIMIT 50');
     $stmt->execute([$u['id']]);
     echo json_encode(['notes' => $stmt->fetchAll(PDO::FETCH_ASSOC)]);
     exit;
@@ -29,6 +38,7 @@ if ($method === 'POST') {
     $action = $data['action'] ?? '';
 
     if ($action === 'add') {
+        $projectId = (int)($data['project_id'] ?? 0) ?: null;
         $title = trim($data['title'] ?? '');
         $content = trim($data['content'] ?? '');
         $isImportant = !empty($data['is_important']) ? 1 : 0;
@@ -37,8 +47,8 @@ if ($method === 'POST') {
             echo json_encode(['error' => 'Note cannot be empty']);
             exit;
         }
-        $stmt = $pdo->prepare('INSERT INTO notes (user_id, title, content, is_important) VALUES (?,?,?,?)');
-        $stmt->execute([$u['id'], $title !== '' ? $title : null, $content, $isImportant]);
+        $stmt = $pdo->prepare('INSERT INTO notes (user_id, project_id, title, content, is_important) VALUES (?,?,?,?,?)');
+        $stmt->execute([$u['id'], $projectId, $title !== '' ? $title : null, $content, $isImportant]);
         echo json_encode(['status' => 'ok', 'id' => $pdo->lastInsertId()]);
         exit;
     }
@@ -47,6 +57,16 @@ if ($method === 'POST') {
         $noteId = (int)($data['id'] ?? 0);
         if ($noteId) {
             $stmt = $pdo->prepare('UPDATE notes SET is_important = 1 - is_important WHERE id = ? AND user_id = ?');
+            $stmt->execute([$noteId, $u['id']]);
+        }
+        echo json_encode(['status' => 'ok']);
+        exit;
+    }
+
+    if ($action === 'toggle_complete') {
+        $noteId = (int)($data['id'] ?? 0);
+        if ($noteId) {
+            $stmt = $pdo->prepare('UPDATE notes SET is_complete = 1 - is_complete WHERE id = ? AND user_id = ?');
             $stmt->execute([$noteId, $u['id']]);
         }
         echo json_encode(['status' => 'ok']);

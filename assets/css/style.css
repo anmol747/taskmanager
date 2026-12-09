@@ -979,3 +979,43 @@ a.global-search-row:hover {
   .notes-fab-panel { right: 16px; bottom: 82px; }
   .notes-fab { right: 16px; bottom: 16px; }
 }
+
+/* Quick-notes FAB panel: project/title fields, and the complete tags added
+   alongside the important star. */
+.notes-fab-add select,
+.notes-fab-add input[type="text"] {
+  width: 100%;
+  font-size: 13px;
+  box-sizing: border-box;
+  margin-bottom: 6px;
+}
+.notes-fab-item.complete {
+  opacity: 0.6;
+}
+.notes-fab-tags {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+.notes-fab-tag {
+  font-size: 10px;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-weight: bold;
+}
+.notes-fab-tag.done { background: #D7F0E0; color: #1F7A4D; }
+.notes-fab-tag.proj { background: #E3E8F5; color: #30457A; }
+.notes-fab-item-date {
+  font-size: 11px;
+  color: #aaa;
+  margin-top: 4px;
+}
+.notes-fab-check {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: #ccc;
+  font-size: 15px;
+}
+.notes-fab-check.active { color: #1F7A4D; }
