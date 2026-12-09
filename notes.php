@@ -153,39 +153,35 @@ require_once __DIR__ . '/includes/layout_top.php';
       </div>
     <?php else: ?>
       <div style="border:1px solid #eee;border-radius:12px;padding:14px 18px;margin-bottom:12px;<?= $note['is_complete'] ? 'opacity:0.6;background:#F7F7F7;' : ($note['is_important'] ? 'border-color:#E0B65C;background:#FFF9EC;' : '') ?>">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
-          <div style="min-width:0;">
-            <div style="margin-bottom:6px;display:flex;gap:6px;flex-wrap:wrap;">
-              <?php if ($note['is_complete']): ?><span class="chip" style="background:#D7F0E0;color:#1F7A4D;">&#10003; Completed</span><?php endif; ?>
-              <?php if ($note['is_important']): ?><span class="chip" style="background:#FBE8B8;color:#8A5A00;">&#9733; Important</span><?php endif; ?>
-              <?php if ($note['project_name']): ?><span class="chip" style="background:#E3E8F5;color:#30457A;"><?= h($note['project_name']) ?> (<?= h($note['project_code']) ?>)</span><?php endif; ?>
-            </div>
-            <?php if ($note['title']): ?><div style="font-weight:bold;margin-bottom:4px;<?= $note['is_complete'] ? 'text-decoration:line-through;' : '' ?>"><?= h($note['title']) ?></div><?php endif; ?>
-            <div style="white-space:pre-wrap;color:#333;<?= $note['is_complete'] ? 'text-decoration:line-through;' : '' ?>"><?= h($note['content']) ?></div>
-            <div style="font-size:12px;color:#999;margin-top:8px;">
-              Created <?= h(date('d M Y, g:i A', strtotime($note['created_at']))) ?>
-              <?php if ($note['updated_at'] !== $note['created_at']): ?>
-                &middot; Updated <?= h(date('d M Y, g:i A', strtotime($note['updated_at']))) ?>
-              <?php endif; ?>
-            </div>
-          </div>
-          <div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0;">
-            <form method="post">
-              <input type="hidden" name="note_id" value="<?= (int)$note['id'] ?>">
-              <input type="hidden" name="toggle_complete" value="1">
-              <button class="btn" type="submit" style="width:100%;"><?= $note['is_complete'] ? 'Reopen' : 'Mark complete' ?></button>
-            </form>
-            <a href="/notes.php?edit=<?= (int)$note['id'] ?>" class="btn" style="text-decoration:none;text-align:center;">Edit</a>
-            <form method="post">
-              <input type="hidden" name="note_id" value="<?= (int)$note['id'] ?>">
-              <input type="hidden" name="toggle_important" value="1">
-              <button class="btn" type="submit" style="width:100%;"><?= $note['is_important'] ? 'Unpin' : 'Pin' ?></button>
-            </form>
-            <form method="post" onsubmit="return confirm('Delete this note?');">
-              <input type="hidden" name="delete_note" value="<?= (int)$note['id'] ?>">
-              <button class="btn leave-decline-btn" type="submit" style="width:100%;">Delete</button>
-            </form>
-          </div>
+        <div style="margin-bottom:6px;display:flex;gap:6px;flex-wrap:wrap;">
+          <?php if ($note['is_complete']): ?><span class="chip" style="background:#D7F0E0;color:#1F7A4D;">&#10003; Completed</span><?php endif; ?>
+          <?php if ($note['is_important']): ?><span class="chip" style="background:#FBE8B8;color:#8A5A00;">&#9733; Important</span><?php endif; ?>
+          <?php if ($note['project_name']): ?><span class="chip" style="background:#E3E8F5;color:#30457A;"><?= h($note['project_name']) ?> (<?= h($note['project_code']) ?>)</span><?php endif; ?>
+        </div>
+        <?php if ($note['title']): ?><div style="font-weight:bold;margin-bottom:4px;<?= $note['is_complete'] ? 'text-decoration:line-through;' : '' ?>"><?= h($note['title']) ?></div><?php endif; ?>
+        <div style="white-space:pre-wrap;color:#333;<?= $note['is_complete'] ? 'text-decoration:line-through;' : '' ?>"><?= h($note['content']) ?></div>
+        <div style="font-size:12px;color:#999;margin-top:8px;">
+          Created <?= h(date('d M Y, g:i A', strtotime($note['created_at']))) ?>
+          <?php if ($note['updated_at'] !== $note['created_at']): ?>
+            &middot; Updated <?= h(date('d M Y, g:i A', strtotime($note['updated_at']))) ?>
+          <?php endif; ?>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:10px;">
+          <form method="post">
+            <input type="hidden" name="note_id" value="<?= (int)$note['id'] ?>">
+            <input type="hidden" name="toggle_complete" value="1">
+            <button class="note-icon-btn<?= $note['is_complete'] ? ' active' : '' ?>" type="submit" title="<?= $note['is_complete'] ? 'Reopen' : 'Mark complete' ?>">&#10003;</button>
+          </form>
+          <a href="/notes.php?edit=<?= (int)$note['id'] ?>" class="note-icon-btn" title="Edit">&#9998;</a>
+          <form method="post">
+            <input type="hidden" name="note_id" value="<?= (int)$note['id'] ?>">
+            <input type="hidden" name="toggle_important" value="1">
+            <button class="note-icon-btn<?= $note['is_important'] ? ' active' : '' ?>" type="submit" title="<?= $note['is_important'] ? 'Unpin' : 'Pin as important' ?>">&#9733;</button>
+          </form>
+          <form method="post" onsubmit="return confirm('Delete this note?');">
+            <input type="hidden" name="delete_note" value="<?= (int)$note['id'] ?>">
+            <button class="note-icon-btn danger" type="submit" title="Delete">&#128465;</button>
+          </form>
         </div>
       </div>
     <?php endif; ?>

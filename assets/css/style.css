@@ -1019,3 +1019,36 @@ a.global-search-row:hover {
   font-size: 15px;
 }
 .notes-fab-check.active { color: #1F7A4D; }
+
+/* Small icon-only action buttons on each Notes card (complete/edit/pin/
+   delete) - sit in a row below the note content instead of a tall stacked
+   column, with the action name shown via the native title tooltip. */
+.note-icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid #ddd;
+  background: #fff;
+  color: var(--charcoal);
+  font-size: 15px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  flex-shrink: 0;
+}
+.note-icon-btn:hover {
+  background: var(--maroon);
+  border-color: var(--maroon);
+  color: #fff;
+}
+.note-icon-btn.active {
+  background: var(--maroon);
+  border-color: var(--maroon);
+  color: #fff;
+}
+.note-icon-btn.danger:hover {
+  background: #C9473F;
+  border-color: #C9473F;
+}
