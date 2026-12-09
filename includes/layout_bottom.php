@@ -1,4 +1,118 @@
   </div>
 </div>
+
+<!-- Floating sticky-note button (visible on every page, like a WhatsApp
+     chat bubble) - quick view/add/pin/delete of the user's personal notes
+     without leaving the current page. Backed by notes_quick.php. -->
+<button type="button" id="notes-fab" class="notes-fab" title="Quick notes" aria-label="Quick notes">&#128221;</button>
+<div id="notes-fab-panel" class="notes-fab-panel" style="display:none;">
+  <div class="notes-fab-header">
+    <span>Quick Notes</span>
+    <a href="/notes.php" class="notes-fab-viewall">View all</a>
+    <button type="button" id="notes-fab-close" class="notes-fab-close" aria-label="Close">&times;</button>
+  </div>
+  <div class="notes-fab-add">
+    <textarea id="notes-fab-input" rows="2" placeholder="Write a quick note..."></textarea>
+    <div class="notes-fab-add-row">
+      <label><input type="checkbox" id="notes-fab-important"> Important</label>
+      <button type="button" id="notes-fab-save" class="btn">Add</button>
+    </div>
+  </div>
+  <div id="notes-fab-list" class="notes-fab-list"></div>
+</div>
+
+<script>
+(function () {
+  var fab = document.getElementById('notes-fab');
+  var panel = document.getElementById('notes-fab-panel');
+  var closeBtn = document.getElementById('notes-fab-close');
+  var input = document.getElementById('notes-fab-input');
+  var importantBox = document.getElementById('notes-fab-important');
+  var saveBtn = document.getElementById('notes-fab-save');
+  var list = document.getElementById('notes-fab-list');
+  if (!fab || !panel) { return; }
+
+  function escapeHtml(str) {
+    var div = document.createElement('div');
+    div.textContent = str || '';
+    return div.innerHTML;
+  }
+
+  function loadNotes() {
+    list.innerHTML = '<div class="notes-fab-loading">Loading...</div>';
+    fetch('/notes_quick.php')
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        var notes = data.notes || [];
+        if (!notes.length) {
+          list.innerHTML = '<div class="notes-fab-empty">No notes yet.</div>';
+          return;
+        }
+        list.innerHTML = notes.map(function (n) {
+          var titleHtml = n.title ? '<div class="notes-fab-item-title">' + escapeHtml(n.title) + '</div>' : '';
+          var starClass = n.is_important == 1 ? 'notes-fab-star active' : 'notes-fab-star';
+          return '<div class="notes-fab-item' + (n.is_important == 1 ? ' important' : '') + '" data-id="' + n.id + '">'
+            + '<div class="notes-fab-item-body">' + titleHtml
+            + '<div class="notes-fab-item-content">' + escapeHtml(n.content) + '</div></div>'
+            + '<div class="notes-fab-item-actions">'
+            + '<button type="button" class="' + starClass + '" data-action="star" data-id="' + n.id + '" title="Toggle important">&#9733;</button>'
+            + '<button type="button" class="notes-fab-del" data-action="delete" data-id="' + n.id + '" title="Delete">&times;</button>'
+            + '</div></div>';
+        }).join('');
+      })
+      .catch(function () {
+        list.innerHTML = '<div class="notes-fab-empty">Could not load notes.</div>';
+      });
+  }
+
+  fab.addEventListener('click', function () {
+    var opening = panel.style.display === 'none';
+    panel.style.display = opening ? 'flex' : 'none';
+    if (opening) { loadNotes(); }
+  });
+
+  closeBtn.addEventListener('click', function () { panel.style.display = 'none'; });
+
+  saveBtn.addEventListener('click', function () {
+    var content = input.value.trim();
+    if (!content) { return; }
+    saveBtn.disabled = true;
+    fetch('/notes_quick.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'add', content: content, is_important: importantBox.checked }),
+    })
+      .then(function (res) { return res.json(); })
+      .then(function () {
+        input.value = '';
+        importantBox.checked = false;
+        loadNotes();
+      })
+      .finally(function () { saveBtn.disabled = false; });
+  });
+
+  list.addEventListener('click', function (e) {
+    var btn = e.target.closest('button[data-action]');
+    if (!btn) { return; }
+    var action = btn.getAttribute('data-action');
+    var id = btn.getAttribute('data-id');
+
+    if (action === 'delete') {
+      if (!confirm('Delete this note?')) { return; }
+      fetch('/notes_quick.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'delete', id: id }),
+      }).then(loadNotes);
+    } else if (action === 'star') {
+      fetch('/notes_quick.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'toggle_important', id: id }),
+      }).then(loadNotes);
+    }
+  });
+})();
+</script>
 </body>
 </html>

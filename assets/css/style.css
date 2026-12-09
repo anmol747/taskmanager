@@ -826,3 +826,156 @@ a.global-search-row:hover {
 @media (max-width: 900px) {
   .topbar-search { order: 3; flex-basis: 100%; max-width: none; }
 }
+
+/* Floating sticky-note quick-notes button (like a WhatsApp chat bubble) -
+   fixed bottom-right on every page, opens a small panel of the user's
+   personal notes. */
+.notes-fab {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--maroon);
+  color: #fff;
+  border: none;
+  font-size: 24px;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  z-index: 9000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.notes-fab:hover { background: var(--deep-maroon); }
+
+.notes-fab-panel {
+  position: fixed;
+  bottom: 90px;
+  right: 24px;
+  width: 320px;
+  max-width: calc(100vw - 32px);
+  max-height: 70vh;
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.25);
+  z-index: 9000;
+  flex-direction: column;
+  overflow: hidden;
+}
+.notes-fab-header {
+  background: var(--maroon);
+  color: #fff;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: bold;
+  font-size: 14px;
+}
+.notes-fab-viewall {
+  color: #fff;
+  font-size: 12px;
+  font-weight: normal;
+  text-decoration: underline;
+  margin-left: auto;
+  margin-right: 10px;
+}
+.notes-fab-close {
+  background: none;
+  border: none;
+  color: #fff;
+  font-size: 20px;
+  cursor: pointer;
+  line-height: 1;
+}
+.notes-fab-add {
+  padding: 10px 14px;
+  border-bottom: 1px solid #eee;
+}
+.notes-fab-add textarea {
+  width: 100%;
+  resize: vertical;
+  font-size: 13px;
+  box-sizing: border-box;
+}
+.notes-fab-add-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
+}
+.notes-fab-add-row label {
+  font-size: 12px;
+  color: #666;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.notes-fab-add-row .btn {
+  padding: 5px 14px;
+  font-size: 13px;
+}
+.notes-fab-list {
+  overflow-y: auto;
+  padding: 8px 10px;
+}
+.notes-fab-item {
+  border: 1px solid #eee;
+  border-radius: 10px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.notes-fab-item.important {
+  border-color: #E0B65C;
+  background: #FFF9EC;
+}
+.notes-fab-item-title {
+  font-weight: bold;
+  font-size: 13px;
+  margin-bottom: 2px;
+}
+.notes-fab-item-content {
+  font-size: 13px;
+  color: #333;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.notes-fab-item-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.notes-fab-star {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: #ccc;
+  font-size: 15px;
+}
+.notes-fab-star.active { color: #E0B65C; }
+.notes-fab-del {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: #bbb;
+  font-size: 15px;
+  line-height: 1;
+}
+.notes-fab-del:hover { color: #C9473F; }
+.notes-fab-empty,
+.notes-fab-loading {
+  padding: 16px 10px;
+  text-align: center;
+  color: #999;
+  font-size: 13px;
+}
+@media (max-width: 480px) {
+  .notes-fab-panel { right: 16px; bottom: 82px; }
+  .notes-fab { right: 16px; bottom: 16px; }
+}
