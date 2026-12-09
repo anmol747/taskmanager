@@ -96,63 +96,45 @@ foreach ($calHolidaysStmt->fetchAll() as $r) {
     $calHolidaysByDate[$r['date']] = $r;
 }
 
-// Admin/manager team view: today's attendance, scoped by department for
-// managers (own department), company-wide for admins.
+// Team view: today's attendance, open to every logged-in user (company-wide).
 $isAdmin = is_founder_or_hr($u);
 $isLead = is_lead($u);
 $teamRows = [];
-if ($isAdmin || $isLead) {
-    $sql = "SELECT usr.id AS user_id, usr.name, usr.designation, d.name AS department_name,
-        a.clock_in, a.clock_out, a.mode
-      FROM users usr
-      LEFT JOIN departments d ON d.id = usr.department_id
-      LEFT JOIN attendance a ON a.user_id = usr.id AND a.date = ?
-      WHERE usr.active = 1";
-    $params = [$today];
-    if (!$isAdmin && $isLead) {
-        $sql .= ' AND usr.department_id = ?';
-        $params[] = $u['department_id'];
-    }
-    $sql .= ' ORDER BY usr.name';
-    $teamStmt = $pdo->prepare($sql);
-    $teamStmt->execute($params);
-    $teamRows = $teamStmt->fetchAll();
-}
+$sql = "SELECT usr.id AS user_id, usr.name, usr.designation, d.name AS department_name,
+    a.clock_in, a.clock_out, a.mode
+  FROM users usr
+  LEFT JOIN departments d ON d.id = usr.department_id
+  LEFT JOIN attendance a ON a.user_id = usr.id AND a.date = ?
+  WHERE usr.active = 1
+  ORDER BY usr.name";
+$teamStmt = $pdo->prepare($sql);
+$teamStmt->execute([$today]);
+$teamRows = $teamStmt->fetchAll();
 
-// Team Attendance Calendar (Founder/HR/Team Lead only): pick any teammate
-// and browse their attendance for any past month, same calendar UI as the
-// personal one below. Admins/HR see everyone active; a Team Lead only sees
-// active users in their own department (same scoping as the team table).
-$viewableUsers = [];
-if ($isAdmin) {
-    $viewableUsers = $pdo->query('SELECT id, name FROM users WHERE active = 1 ORDER BY name')->fetchAll();
-} elseif ($isLead) {
-    $vuStmt = $pdo->prepare('SELECT id, name FROM users WHERE active = 1 AND department_id = ? ORDER BY name');
-    $vuStmt->execute([$u['department_id']]);
-    $viewableUsers = $vuStmt->fetchAll();
-}
+// Team Attendance Calendar: open to every logged-in user. Pick any teammate
+// (everyone active, company-wide) and browse their attendance for any past
+// month, same calendar UI as the personal one below.
+$viewableUsers = $pdo->query('SELECT id, name FROM users WHERE active = 1 ORDER BY name')->fetchAll();
 
 $viewUserId = null;
 $viewUserName = null;
 $viewCalAttendanceByDate = [];
-if ($isAdmin || $isLead) {
-    $viewableUserIds = array_column($viewableUsers, 'id');
-    $viewUserId = isset($_GET['view_user']) ? (int) $_GET['view_user'] : $u['id'];
-    if (!in_array($viewUserId, $viewableUserIds, true)) {
-        $viewUserId = $viewableUserIds[0] ?? $u['id'];
+$viewableUserIds = array_column($viewableUsers, 'id');
+$viewUserId = isset($_GET['view_user']) ? (int) $_GET['view_user'] : $u['id'];
+if (!in_array($viewUserId, $viewableUserIds, true)) {
+    $viewUserId = $viewableUserIds[0] ?? $u['id'];
+}
+foreach ($viewableUsers as $vUser) {
+    if ((int) $vUser['id'] === (int) $viewUserId) {
+        $viewUserName = $vUser['name'];
+        break;
     }
-    foreach ($viewableUsers as $vUser) {
-        if ((int) $vUser['id'] === (int) $viewUserId) {
-            $viewUserName = $vUser['name'];
-            break;
-        }
-    }
+}
 
-    $viewCalAttendanceStmt = $pdo->prepare('SELECT * FROM attendance WHERE user_id = ? AND date BETWEEN ? AND ?');
-    $viewCalAttendanceStmt->execute([$viewUserId, $monthStart, $monthEnd]);
-    foreach ($viewCalAttendanceStmt->fetchAll() as $r) {
-        $viewCalAttendanceByDate[$r['date']] = $r;
-    }
+$viewCalAttendanceStmt = $pdo->prepare('SELECT * FROM attendance WHERE user_id = ? AND date BETWEEN ? AND ?');
+$viewCalAttendanceStmt->execute([$viewUserId, $monthStart, $monthEnd]);
+foreach ($viewCalAttendanceStmt->fetchAll() as $r) {
+    $viewCalAttendanceByDate[$r['date']] = $r;
 }
 // Status dot colors — same palette language as the Board and the Horalo
 // reference attendance view (green/amber/blue/gray dots, not maroon badges).
@@ -196,9 +178,8 @@ function attendance_status_dot($clockIn, $clockOut) {
   <div class="icon-stat"><span class="icon-box">&#128197;</span><div><small>Days present this month</small><strong><?= $daysPresentThisMonth ?></strong></div></div>
 </div>
 
-<?php if ($isAdmin || $isLead): ?>
 <div class="card">
-  <h3 style="margin-top:0;"><?= $isAdmin ? 'Team attendance — today (all)' : 'Team attendance — today (department)' ?></h3>
+  <h3 style="margin-top:0;">Team attendance — today (all)</h3>
   <table>
     <tr><th>Name</th><th>Designation</th><th>Department</th><th>Status</th><th>Clock in</th><th>Clock out</th><th>Mode</th></tr>
     <?php if (!$teamRows): ?>
@@ -217,9 +198,7 @@ function attendance_status_dot($clockIn, $clockOut) {
     <?php endforeach; ?>
   </table>
 </div>
-<?php endif; ?>
 
-<?php if ($isAdmin || $isLead): ?>
 <div class="card">
   <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
     <h3 style="margin:0;">Team Attendance Calendar</h3>
@@ -275,7 +254,6 @@ function attendance_status_dot($clockIn, $clockOut) {
     <?php endfor; ?>
   </div>
 </div>
-<?php endif; ?>
 
 <div class="card">
   <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
