@@ -76,7 +76,14 @@ $nav_badge_counts = get_unread_counts($u['id']);
         <div id="global-search-results" class="global-search-results" style="display:none;"></div>
       </div>
       <div class="topbar-user">
-        <button type="button" id="enable-push-btn" class="btn-enable-push" title="Enable notifications" style="display:none;">&#128276; Enable notifications</button>
+        <label class="push-toggle" id="push-toggle-wrap" title="Browser notifications" style="display:none;">
+          <span class="push-toggle-label">&#128276; Notifications</span>
+          <span class="push-toggle-switch">
+            <input type="checkbox" id="push-toggle-input">
+            <span class="push-toggle-slider"></span>
+          </span>
+        </label>
+        <div id="push-toast" class="push-toast" style="display:none;"></div>
         <div class="user-chip">
           <span class="user-avatar"><?= h(strtoupper(substr($u['name'], 0, 1))) ?></span>
           <div class="user-info">
@@ -174,12 +181,24 @@ $nav_badge_counts = get_unread_counts($u['id']);
 
     <script>
     (function () {
-      // Browser push notifications: register the service worker and show an
-      // "Enable notifications" button when it's safe/useful to ask - never
-      // auto-prompts the browser permission dialog without a click, since
-      // that's often blocked and is a bad first impression anyway.
+      // Browser push notifications: register the service worker and drive
+      // an on/off toggle. Every outcome (on, off, blocked, error) shows a
+      // visible toast - this used to fail silently (console.error only),
+      // which looked like nothing happened at all.
       var VAPID_PUBLIC_KEY = <?= json_encode(defined('VAPID_PUBLIC_KEY') ? VAPID_PUBLIC_KEY : '') ?>;
-      var btn = document.getElementById('enable-push-btn');
+      var wrap = document.getElementById('push-toggle-wrap');
+      var toggle = document.getElementById('push-toggle-input');
+      var toast = document.getElementById('push-toast');
+      var toastTimer = null;
+
+      function showToast(message, isError) {
+        if (!toast) { return; }
+        toast.textContent = message;
+        toast.style.background = isError ? '#C9473F' : '#3FA05C';
+        toast.style.display = 'block';
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { toast.style.display = 'none'; }, 4000);
+      }
 
       function urlBase64ToUint8Array(base64String) {
         var padding = '='.repeat((4 - (base64String.length % 4)) % 4);
@@ -192,8 +211,60 @@ $nav_badge_counts = get_unread_counts($u['id']);
         return outputArray;
       }
 
-      function subscribe(registration) {
-        registration.pushManager.subscribe({
+      if (!VAPID_PUBLIC_KEY) {
+        // Push isn't configured on the server yet (config/push.php missing
+        // or not deployed) - nothing to show, and no point registering a
+        // service worker that can't actually subscribe to anything.
+        return;
+      }
+      if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+        if (wrap) {
+          wrap.style.display = 'inline-flex';
+          wrap.title = 'This browser does not support push notifications';
+          toggle.disabled = true;
+        }
+        return;
+      }
+
+      navigator.serviceWorker.register('/sw.js').then(function (registration) {
+        if (!wrap) { return; }
+        wrap.style.display = 'inline-flex';
+
+        if (Notification.permission === 'denied') {
+          toggle.checked = false;
+          toggle.disabled = true;
+          wrap.title = 'Notifications are blocked for this site in your browser settings';
+          return;
+        }
+
+        if (Notification.permission === 'granted') {
+          registration.pushManager.getSubscription().then(function (existing) {
+            toggle.checked = !!existing;
+            if (!existing) {
+              // Permission was already granted (e.g. from a previous visit)
+              // but this specific browser/device was never actually
+              // subscribed - subscribe it silently so the toggle's state
+              // matches reality.
+              subscribeNow(registration, false);
+            }
+          });
+        } else {
+          toggle.checked = false;
+        }
+
+        toggle.addEventListener('change', function () {
+          if (toggle.checked) {
+            turnOn(registration);
+          } else {
+            turnOff(registration);
+          }
+        });
+      }).catch(function (err) {
+        showToast('Could not set up notifications: ' + err.message, true);
+      });
+
+      function subscribeNow(registration, announce) {
+        return registration.pushManager.subscribe({
           userVisibleOnly: true,
           applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
         }).then(function (subscription) {
@@ -201,37 +272,56 @@ $nav_badge_counts = get_unread_counts($u['id']);
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(subscription),
+          }).then(function (res) {
+            if (!res.ok) { throw new Error('Server rejected the subscription (HTTP ' + res.status + ')'); }
+            toggle.checked = true;
+            if (announce) { showToast('Notifications turned on.'); }
           });
-        }).then(function () {
-          if (btn) { btn.style.display = 'none'; }
         }).catch(function (err) {
-          console.error('Push subscribe failed', err);
+          toggle.checked = false;
+          if (announce) { showToast('Could not turn on notifications: ' + err.message, true); }
         });
       }
 
-      if (!VAPID_PUBLIC_KEY || !('serviceWorker' in navigator) || !('PushManager' in window)) {
-        return;
+      function turnOn(registration) {
+        if (Notification.permission === 'denied') {
+          toggle.checked = false;
+          showToast('Blocked by your browser. Enable notifications for this site in your browser\'s site settings, then try again.', true);
+          return;
+        }
+        if (Notification.permission === 'granted') {
+          subscribeNow(registration, true);
+          return;
+        }
+        Notification.requestPermission().then(function (permission) {
+          if (permission === 'granted') {
+            subscribeNow(registration, true);
+          } else {
+            toggle.checked = false;
+            showToast('Permission was not granted, so notifications stay off.', true);
+          }
+        });
       }
 
-      navigator.serviceWorker.register('/sw.js').then(function (registration) {
-        if (Notification.permission === 'granted') {
-          registration.pushManager.getSubscription().then(function (existing) {
-            if (!existing) { subscribe(registration); }
-          });
-        } else if (Notification.permission === 'default' && btn) {
-          btn.style.display = 'inline-flex';
-          btn.addEventListener('click', function () {
-            Notification.requestPermission().then(function (permission) {
-              if (permission === 'granted') {
-                subscribe(registration);
-              } else {
-                btn.style.display = 'none';
-              }
+      function turnOff(registration) {
+        registration.pushManager.getSubscription().then(function (subscription) {
+          if (!subscription) {
+            showToast('Notifications turned off.');
+            return;
+          }
+          var endpoint = subscription.endpoint;
+          subscription.unsubscribe().then(function () {
+            return fetch('/push_unsubscribe.php', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ endpoint: endpoint }),
             });
+          }).then(function () {
+            showToast('Notifications turned off.');
+          }).catch(function (err) {
+            showToast('Could not turn off notifications: ' + err.message, true);
           });
-        }
-      }).catch(function (err) {
-        console.error('Service worker registration failed', err);
-      });
+        });
+      }
     })();
     </script>
