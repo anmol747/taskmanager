@@ -170,17 +170,17 @@ require_once __DIR__ . '/includes/layout_top.php';
           <form method="post">
             <input type="hidden" name="note_id" value="<?= (int)$note['id'] ?>">
             <input type="hidden" name="toggle_complete" value="1">
-            <button class="note-icon-btn<?= $note['is_complete'] ? ' active' : '' ?>" type="submit" title="<?= $note['is_complete'] ? 'Reopen' : 'Mark complete' ?>">&#10003;</button>
+            <button class="note-icon-btn<?= $note['is_complete'] ? ' active' : '' ?>" type="submit" data-tooltip="<?= $note['is_complete'] ? 'Reopen' : 'Mark complete' ?>">&#10003;</button>
           </form>
-          <a href="/notes.php?edit=<?= (int)$note['id'] ?>" class="note-icon-btn" title="Edit">&#9998;</a>
+          <a href="/notes.php?edit=<?= (int)$note['id'] ?>" class="note-icon-btn" data-tooltip="Edit">&#9998;</a>
           <form method="post">
             <input type="hidden" name="note_id" value="<?= (int)$note['id'] ?>">
             <input type="hidden" name="toggle_important" value="1">
-            <button class="note-icon-btn<?= $note['is_important'] ? ' active' : '' ?>" type="submit" title="<?= $note['is_important'] ? 'Unpin' : 'Pin as important' ?>">&#9733;</button>
+            <button class="note-icon-btn<?= $note['is_important'] ? ' active' : '' ?>" type="submit" data-tooltip="<?= $note['is_important'] ? 'Unpin' : 'Pin as important' ?>">&#9733;</button>
           </form>
           <form method="post" onsubmit="return confirm('Delete this note?');">
             <input type="hidden" name="delete_note" value="<?= (int)$note['id'] ?>">
-            <button class="note-icon-btn danger" type="submit" title="Delete">&#128465;</button>
+            <button class="note-icon-btn danger" type="submit" data-tooltip="Delete">&#128465;</button>
           </form>
         </div>
       </div>

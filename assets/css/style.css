@@ -1022,8 +1022,11 @@ a.global-search-row:hover {
 
 /* Small icon-only action buttons on each Notes card (complete/edit/pin/
    delete) - sit in a row below the note content instead of a tall stacked
-   column, with the action name shown via the native title tooltip. */
+   column. The action name shows as a custom tooltip (data-tooltip) that
+   appears instantly on hover, instead of the browser's native title
+   tooltip which has a slow built-in delay. */
 .note-icon-btn {
+  position: relative;
   width: 34px;
   height: 34px;
   border-radius: 50%;
@@ -1051,4 +1054,26 @@ a.global-search-row:hover {
 .note-icon-btn.danger:hover {
   background: #C9473F;
   border-color: #C9473F;
+}
+.note-icon-btn[data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  bottom: 42px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--charcoal);
+  color: #fff;
+  font-size: 11px;
+  font-weight: normal;
+  white-space: nowrap;
+  padding: 4px 9px;
+  border-radius: 6px;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  z-index: 20;
+}
+.note-icon-btn[data-tooltip]:hover::after {
+  opacity: 1;
+  visibility: visible;
 }
