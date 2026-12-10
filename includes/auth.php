@@ -65,10 +65,23 @@ function notify_user($userId, $taskId, $message, $actorId = null, $tab = 'my_tas
     send_push_notification($userId, $message);
 }
 
+// Looks up the recipient's Team Lead email for CC'ing (users.reports_to
+// with role = manager) - never Founder/HR (role=admin), even when that's
+// who the recipient reports to. Returns [] if there's none to CC.
+function team_lead_cc_for($userId) {
+    global $pdo;
+    $mgrStmt = $pdo->prepare(
+        "SELECT m.email FROM users u JOIN users m ON m.id = u.reports_to
+         WHERE u.id = ? AND m.role = 'manager' AND m.active = 1"
+    );
+    $mgrStmt->execute([$userId]);
+    $mgrEmail = $mgrStmt->fetchColumn();
+    return $mgrEmail ? [$mgrEmail] : [];
+}
+
 // Emails a user about a notification (best-effort - failures are logged and
 // swallowed, never breaking the page that triggered it). When $ccManager is
-// true, also copies the user's Team Lead (users.reports_to with role =
-// manager) - but never Founder/HR, so a task going to a Team Lead has no CC.
+// true, also copies the user's Team Lead - see team_lead_cc_for().
 function send_notification_email($userId, $message, $ccManager = false) {
     global $pdo;
     if (!defined('MAIL_HOST')) {
@@ -81,25 +94,40 @@ function send_notification_email($userId, $message, $ccManager = false) {
         return;
     }
 
-    // Only CC the recipient's Team Lead (role=manager) - never Founder/HR
-    // (role=admin), even when that's who the recipient reports to. A task
-    // going to a Team Lead is not CC'd to anyone.
-    $cc = [];
-    if ($ccManager) {
-        $mgrStmt = $pdo->prepare(
-            "SELECT m.email FROM users u JOIN users m ON m.id = u.reports_to
-             WHERE u.id = ? AND m.role = 'manager' AND m.active = 1"
-        );
-        $mgrStmt->execute([$userId]);
-        $mgrEmail = $mgrStmt->fetchColumn();
-        if ($mgrEmail) {
-            $cc[] = $mgrEmail;
-        }
-    }
+    $cc = $ccManager ? team_lead_cc_for($userId) : [];
 
     $subject = 'Task Manager: ' . mb_strimwidth($message, 0, 60, '...');
     $body = render_notification_email('New Notification', $message, 'https://taskmanager.oddtusk.com/dashboard.php');
     send_app_email($recipient['email'], $recipient['name'], $subject, $body, $cc);
+}
+
+// Notifies a user they've been assigned/reassigned a task: same in-app
+// notification + push as notify_user(), but the email lays out the task's
+// details (Project/Title/Department/Priority/Deadline/Description) instead
+// of one sentence. $task needs: actor_name, project_name, title,
+// department_name, priority, deadline (string or null), description (HTML
+// or null). $ccManager behaves exactly as in notify_user().
+function notify_task_assignment($userId, $taskId, $actorId, $task, $tab = 'my_tasks', $ccManager = false) {
+    global $pdo;
+    if (!$userId || (int)$userId === (int)$actorId) {
+        return;
+    }
+    ensure_notifications_table();
+    $message = ($task['actor_name'] ?? 'Someone') . ' assigned you "' . ($task['title'] ?? '') . '".';
+    $stmt = $pdo->prepare('INSERT INTO notifications (user_id, task_id, actor_id, tab, message) VALUES (?,?,?,?,?)');
+    $stmt->execute([$userId, $taskId, $actorId, $tab, $message]);
+
+    if (defined('MAIL_HOST')) {
+        $recStmt = $pdo->prepare('SELECT name, email FROM users WHERE id = ? AND active = 1');
+        $recStmt->execute([$userId]);
+        $recipient = $recStmt->fetch();
+        if ($recipient && $recipient['email']) {
+            $cc = $ccManager ? team_lead_cc_for($userId) : [];
+            $body = render_task_assignment_email($task, 'https://taskmanager.oddtusk.com/dashboard.php');
+            send_app_email($recipient['email'], $recipient['name'], 'Task Manager: New task assigned to you', $body, $cc);
+        }
+    }
+    send_push_notification($userId, $message);
 }
 
 // Returns unread notification counts for a user, split by sidebar tab, e.g.

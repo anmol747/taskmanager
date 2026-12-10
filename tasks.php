@@ -63,7 +63,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_task'])) {
     save_task_attachment($newTaskId, 'attachment', $u['id']);
 
     if ($newAssignee) {
-        notify_user($newAssignee, $newTaskId, $u['name'] . ' assigned you "' . trim($_POST['title']) . '".', $u['id'], 'my_tasks', true);
+        $projectName = '';
+        foreach ($projects as $p) {
+            if ((int)$p['id'] === $projectId) { $projectName = $p['name']; break; }
+        }
+        $assigneeDept = '';
+        foreach ($assignable as $usr) {
+            if ((int)$usr['id'] === (int)$newAssignee) { $assigneeDept = $usr['department_name'] ?? ''; break; }
+        }
+        notify_task_assignment($newAssignee, $newTaskId, $u['id'], [
+            'actor_name'      => $u['name'],
+            'project_name'    => $projectName,
+            'title'           => trim($_POST['title']),
+            'department_name' => $assigneeDept,
+            'priority'        => $_POST['priority'] ?? 'medium',
+            'deadline'        => $dueDate ? date('d M Y, h:i A', strtotime($dueDate)) : null,
+            'description'     => $description,
+        ], 'my_tasks', true);
     }
 
     header('Location: /tasks.php?project_id=' . $projectId);
@@ -76,7 +92,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['reassign_task'])) {
     if (!can_assign_to($newAssignee, $assignableIds)) {
         die('That person is not an active team member.');
     }
-    $old = $pdo->prepare('SELECT assignee_id, (SELECT name FROM users WHERE id = tasks.assignee_id) AS old_name FROM tasks WHERE id = ?');
+    $old = $pdo->prepare('SELECT assignee_id, title, priority, due_date, description, project_id,
+            (SELECT name FROM users WHERE id = tasks.assignee_id) AS old_name
+        FROM tasks WHERE id = ?');
     $old->execute([$taskId]);
     $oldRow = $old->fetch();
 
@@ -92,7 +110,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['reassign_task'])) {
     $log = $pdo->prepare('INSERT INTO activity_logs (task_id, user_id, action, old_value, new_value) VALUES (?,?,?,?,?)');
     $log->execute([$taskId, $u['id'], 'reassigned', $oldRow['old_name'] ?? 'Unassigned', $newNameVal]);
 
-    notify_user($newAssignee, $taskId, $u['name'] . ' reassigned a task to you.', $u['id'], 'my_tasks', true);
+    $reassignProjectName = '';
+    foreach ($projects as $p) {
+        if ((int)$p['id'] === (int)$oldRow['project_id']) { $reassignProjectName = $p['name']; break; }
+    }
+    $reassignDept = '';
+    foreach ($assignable as $usr) {
+        if ((int)$usr['id'] === (int)$newAssignee) { $reassignDept = $usr['department_name'] ?? ''; break; }
+    }
+    notify_task_assignment($newAssignee, $taskId, $u['id'], [
+        'actor_name'      => $u['name'],
+        'project_name'    => $reassignProjectName,
+        'title'           => $oldRow['title'] ?? '',
+        'department_name' => $reassignDept,
+        'priority'        => $oldRow['priority'] ?? 'medium',
+        'deadline'        => $oldRow['due_date'] ? date('d M Y, h:i A', strtotime($oldRow['due_date'])) : null,
+        'description'     => $oldRow['description'] ?? null,
+    ], 'my_tasks', true);
 
     $note = trim($_POST['reassign_comment'] ?? '');
     if ($note !== '') {

@@ -92,3 +92,48 @@ function render_notification_email($heading, $message, $actionUrl = null, $actio
         </div>
     </div>';
 }
+
+// Branded email for a task assignment/reassignment, with the task's details
+// laid out as labeled rows (Project, Title, Department, Priority, Deadline,
+// Description) instead of a single sentence. $task is an assoc array with
+// keys: actor_name, project_name, title, department_name, priority,
+// deadline (pre-formatted string or null), description (sanitized HTML or
+// null).
+function render_task_assignment_email($task, $actionUrl = null) {
+    $priorityLabels = ['urgent' => 'Urgent', 'high' => 'High', 'medium' => 'Medium', 'low' => 'Low'];
+    $priority = $priorityLabels[$task['priority'] ?? ''] ?? ucfirst((string)($task['priority'] ?? '—'));
+
+    $row = function ($label, $valueHtml) {
+        return '<tr>
+            <td style="padding:6px 0;color:#999;font-size:13px;width:110px;vertical-align:top;white-space:nowrap;">' . htmlspecialchars($label) . '</td>
+            <td style="padding:6px 0;color:#333;font-size:14px;line-height:1.6;">' . $valueHtml . '</td>
+        </tr>';
+    };
+
+    $rows = $row('Project', htmlspecialchars($task['project_name'] ?? '—'))
+        . $row('Title', htmlspecialchars($task['title'] ?? '—'))
+        . $row('Department', htmlspecialchars($task['department_name'] ?? '—'))
+        . $row('Priority', htmlspecialchars($priority))
+        . $row('Deadline', htmlspecialchars($task['deadline'] ?? 'No deadline set'))
+        . $row('Description', $task['description'] !== null && trim($task['description']) !== '' ? $task['description'] : '<span style="color:#999;">—</span>');
+
+    $button = '';
+    if ($actionUrl) {
+        $button = '<p style="margin:24px 0 0;"><a href="' . htmlspecialchars($actionUrl) . '" style="background:#7B1315;color:#fff;text-decoration:none;padding:10px 20px;border-radius:6px;display:inline-block;font-weight:bold;">Open Task Manager</a></p>';
+    }
+
+    return '
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden;">
+        <div style="background-color: #7B1315; padding: 24px 32px;">
+            <h2 style="color: #ffffff; margin: 0; font-size: 20px;">This user has assigned you a task</h2>
+            <p style="color: #f0c0c0; margin: 6px 0 0; font-size: 13px;">' . htmlspecialchars($task['actor_name'] ?? '') . '</p>
+        </div>
+        <div style="padding: 32px;">
+            <table style="width:100%;border-collapse:collapse;">' . $rows . '</table>
+            ' . $button . '
+        </div>
+        <div style="background-color: #f9f9f9; padding: 16px 32px; text-align: center;">
+            <p style="color: #999; font-size: 12px; margin: 0;">Oddtusk Private Limited &bull; Bhubaneswar, Odisha</p>
+        </div>
+    </div>';
+}

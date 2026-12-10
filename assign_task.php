@@ -50,7 +50,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['assign_task'])) {
     save_task_attachment($newTaskId, 'attachment', $u['id']);
 
     if ($assigneeId) {
-        notify_user($assigneeId, $newTaskId, $u['name'] . ' assigned you "' . $title . '".', $u['id'], 'my_tasks', true);
+        $projectName = '';
+        foreach ($projectsForAssign as $p) {
+            if ((int)$p['id'] === $projectId) { $projectName = $p['name']; break; }
+        }
+        $assigneeDept = '';
+        foreach ($assignable as $usr) {
+            if ((int)$usr['id'] === (int)$assigneeId) { $assigneeDept = $usr['department_name'] ?? ''; break; }
+        }
+        notify_task_assignment($assigneeId, $newTaskId, $u['id'], [
+            'actor_name'       => $u['name'],
+            'project_name'     => $projectName,
+            'title'            => $title,
+            'department_name'  => $assigneeDept,
+            'priority'         => $_POST['priority'] ?? 'medium',
+            'deadline'         => $dueDate ? date('d M Y, h:i A', strtotime($dueDate)) : null,
+            'description'      => $description,
+        ], 'my_tasks', true);
     }
 
     header('Location: /assign_task.php?assigned=1');
