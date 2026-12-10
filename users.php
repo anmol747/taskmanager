@@ -163,11 +163,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_user'])) {
     if ($deleteId === (int) current_user()['id']) {
         $deleteError = 'You cannot delete your own account.';
     } else {
-        $nameStmt = $pdo->prepare('SELECT name FROM users WHERE id = ?');
+        $nameStmt = $pdo->prepare('SELECT name, active FROM users WHERE id = ?');
         $nameStmt->execute([$deleteId]);
         $target = $nameStmt->fetch();
         if (!$target) {
             $deleteError = 'User not found.';
+        } elseif ($target['active']) {
+            $deleteError = 'Disable this user first, then delete.';
         } else {
             $stmt = $pdo->prepare('DELETE FROM users WHERE id = ?');
             $stmt->execute([$deleteId]);
@@ -356,7 +358,7 @@ require __DIR__ . '/includes/layout_top.php';
           data-department="<?= $u2['department_id'] !== null ? (int)$u2['department_id'] : '' ?>"
           data-reports="<?= $u2['reports_to'] !== null ? (int)$u2['reports_to'] : '' ?>"
           style="padding:4px 8px;font-size:12px;">Edit</button>
-        <?php if ((int)$u2['id'] !== (int)current_user()['id']): ?>
+        <?php if ((int)$u2['id'] !== (int)current_user()['id'] && !$u2['active']): ?>
         <form method="post" onsubmit="return confirm('Permanently delete <?= h(addslashes($u2['name'])) ?>? This cannot be undone. Their past tasks/attendance stay, just unlinked from their name.');">
           <input type="hidden" name="delete_user_id" value="<?= (int)$u2['id'] ?>">
           <button class="btn" type="submit" name="delete_user" style="padding:4px 8px;font-size:12px;background:#c0392b;border-color:#c0392b;">Delete</button>
