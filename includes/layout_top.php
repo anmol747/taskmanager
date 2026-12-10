@@ -57,7 +57,6 @@ $nav_badge_counts = get_unread_counts($u['id']);
     <div class="sidebar-section-label">Admin</div>
     <a href="/users.php" class="<?= ($active ?? '') === 'users' ? 'active' : '' ?>">Team Members</a>
     <a href="/departments.php" class="<?= ($active ?? '') === 'departments' ? 'active' : '' ?>">Departments</a>
-    <a href="/mail_test.php" class="<?= ($active ?? '') === 'mail_test' ? 'active' : '' ?>">Mail Test</a>
     <?php endif; ?>
 
     <div class="sidebar-section-label">Account</div>
