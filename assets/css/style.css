@@ -94,8 +94,8 @@ a:hover { text-decoration: underline; }
   box-shadow: 0 8px 24px rgba(0,0,0,0.35);
 }
 .login-logo img {
-  width: 80%;
-  height: 80%;
+  width: 92%;
+  height: 92%;
   object-fit: contain;
 }
 .login-logo-text {
