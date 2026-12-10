@@ -23,6 +23,8 @@ $nav_badge_counts = get_unread_counts($u['id']);
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <title><?= h($page_title ?? 'Task Manager') ?> · Task Manager</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/img/favicon-32.png">
+<link rel="apple-touch-icon" href="/assets/img/favicon-180.png">
 <link rel="stylesheet" href="/assets/css/style.css?v=<?= @filemtime(__DIR__ . '/../assets/css/style.css') ?: time() ?>">
 <script src="/assets/js/rte.js?v=<?= @filemtime(__DIR__ . '/../assets/js/rte.js') ?: time() ?>" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>

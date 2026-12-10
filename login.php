@@ -24,12 +24,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <title>Log in · Task Manager</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/img/favicon-32.png">
+<link rel="apple-touch-icon" href="/assets/img/favicon-180.png">
 <link rel="stylesheet" href="/assets/css/style.css?v=<?= @filemtime(__DIR__ . '/assets/css/style.css') ?: time() ?>">
 </head>
 <body>
 <div class="login-wrap">
   <div class="login-card">
-    <div class="login-logo login-logo-text">OD</div>
+    <div class="login-logo"><img src="/assets/img/logo.png" alt="Oddtusk"></div>
     <p class="login-tagline">Oddtusk &middot; Internal Task Manager</p>
     <div class="login-box">
       <h1>Log in</h1>
