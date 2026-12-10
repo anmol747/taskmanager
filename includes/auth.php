@@ -67,9 +67,8 @@ function notify_user($userId, $taskId, $message, $actorId = null, $tab = 'my_tas
 
 // Emails a user about a notification (best-effort - failures are logged and
 // swallowed, never breaking the page that triggered it). When $ccManager is
-// true, also copies the user's manager/TL (users.reports_to), if they have
-// one with role manager/admin - the same "who can act on this" rule used
-// for leave/WFH approver routing.
+// true, also copies the user's Team Lead (users.reports_to with role =
+// manager) - but never Founder/HR, so a task going to a Team Lead has no CC.
 function send_notification_email($userId, $message, $ccManager = false) {
     global $pdo;
     if (!defined('MAIL_HOST')) {
@@ -82,11 +81,14 @@ function send_notification_email($userId, $message, $ccManager = false) {
         return;
     }
 
+    // Only CC the recipient's Team Lead (role=manager) - never Founder/HR
+    // (role=admin), even when that's who the recipient reports to. A task
+    // going to a Team Lead is not CC'd to anyone.
     $cc = [];
     if ($ccManager) {
         $mgrStmt = $pdo->prepare(
             "SELECT m.email FROM users u JOIN users m ON m.id = u.reports_to
-             WHERE u.id = ? AND m.role IN ('manager','admin') AND m.active = 1"
+             WHERE u.id = ? AND m.role = 'manager' AND m.active = 1"
         );
         $mgrStmt->execute([$userId]);
         $mgrEmail = $mgrStmt->fetchColumn();
