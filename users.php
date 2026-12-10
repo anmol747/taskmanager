@@ -151,6 +151,31 @@ if (isset($_GET['toggle'])) {
     exit;
 }
 
+// Permanently delete a user (Founder/Hr only - this whole page already
+// requires admin). Foreign keys are set up with ON DELETE SET NULL/CASCADE
+// (schema.sql), so this cleanly nulls out assignee_id/created_by on their
+// tasks and removes their own attendance/time-entry/notification rows,
+// without leaving orphaned references.
+$deleteSuccess = '';
+$deleteError = '';
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_user'])) {
+    $deleteId = (int) $_POST['delete_user_id'];
+    if ($deleteId === (int) current_user()['id']) {
+        $deleteError = 'You cannot delete your own account.';
+    } else {
+        $nameStmt = $pdo->prepare('SELECT name FROM users WHERE id = ?');
+        $nameStmt->execute([$deleteId]);
+        $target = $nameStmt->fetch();
+        if (!$target) {
+            $deleteError = 'User not found.';
+        } else {
+            $stmt = $pdo->prepare('DELETE FROM users WHERE id = ?');
+            $stmt->execute([$deleteId]);
+            $deleteSuccess = "Deleted \"{$target['name']}\" permanently.";
+        }
+    }
+}
+
 $users = $pdo->query('
     SELECT u.id, u.name, u.email, u.role, u.designation, u.active, u.date_of_joining, u.created_at,
            u.department_id, u.reports_to,
@@ -293,6 +318,8 @@ require __DIR__ . '/includes/layout_top.php';
   <?php if ($resetSuccess): ?><div class="success"><?= h($resetSuccess) ?></div><?php endif; ?>
   <?php if ($editError): ?><div class="error"><?= h($editError) ?></div><?php endif; ?>
   <?php if ($editSuccess): ?><div class="success"><?= h($editSuccess) ?></div><?php endif; ?>
+  <?php if ($deleteError): ?><div class="error"><?= h($deleteError) ?></div><?php endif; ?>
+  <?php if ($deleteSuccess): ?><div class="success"><?= h($deleteSuccess) ?></div><?php endif; ?>
   <table>
     <tr><th>Name</th><th>Role</th><th>Designation</th><th>Department</th><th>Reports To</th><th>Joined</th><th>Status</th><th></th></tr>
     <?php foreach ($users as $u2): ?>
@@ -329,6 +356,12 @@ require __DIR__ . '/includes/layout_top.php';
           data-department="<?= $u2['department_id'] !== null ? (int)$u2['department_id'] : '' ?>"
           data-reports="<?= $u2['reports_to'] !== null ? (int)$u2['reports_to'] : '' ?>"
           style="padding:4px 8px;font-size:12px;">Edit</button>
+        <?php if ((int)$u2['id'] !== (int)current_user()['id']): ?>
+        <form method="post" onsubmit="return confirm('Permanently delete <?= h(addslashes($u2['name'])) ?>? This cannot be undone. Their past tasks/attendance stay, just unlinked from their name.');">
+          <input type="hidden" name="delete_user_id" value="<?= (int)$u2['id'] ?>">
+          <button class="btn" type="submit" name="delete_user" style="padding:4px 8px;font-size:12px;background:#c0392b;border-color:#c0392b;">Delete</button>
+        </form>
+        <?php endif; ?>
       </td>
     </tr>
     <?php endforeach; ?>
