@@ -114,27 +114,42 @@ $editError = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['edit_user'])) {
     $editId = (int) $_POST['edit_user_id'];
     $name = trim($_POST['edit_name'] ?? '');
+    $email = trim($_POST['edit_email'] ?? '');
     $roleChoice = $_POST['edit_role'] ?? 'executive';
     $department_id = ($_POST['edit_department_id'] ?? '') !== '' ? (int) $_POST['edit_department_id'] : null;
     $reports_to = ($_POST['edit_reports_to'] ?? '') !== '' ? (int) $_POST['edit_reports_to'] : null;
     $designation = trim($_POST['edit_designation'] ?? '');
+    $date_of_joining = ($_POST['edit_date_of_joining'] ?? '') !== '' ? $_POST['edit_date_of_joining'] : null;
+    $newPassword = trim($_POST['edit_new_password'] ?? '');
 
     if ($name === '') {
         $editError = 'Name cannot be blank.';
+    } elseif ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $editError = 'Enter a valid email.';
     } elseif (!isset($role_choices[$roleChoice])) {
         $editError = 'Invalid role.';
     } elseif ($reports_to === $editId) {
         $editError = 'A user cannot report to themselves.';
+    } elseif ($newPassword !== '' && strlen($newPassword) < 6) {
+        $editError = 'New password must be at least 6 characters.';
     } else {
         $role = $role_choices[$roleChoice];
         $nameStmt = $pdo->prepare('SELECT name FROM users WHERE id = ?');
         $nameStmt->execute([$editId]);
         $target = $nameStmt->fetch();
+        $dupStmt = $pdo->prepare('SELECT id FROM users WHERE email = ? AND id != ?');
+        $dupStmt->execute([$email, $editId]);
         if (!$target) {
             $editError = 'User not found.';
+        } elseif ($dupStmt->fetch()) {
+            $editError = 'Another user already has that email.';
         } else {
-            $stmt = $pdo->prepare('UPDATE users SET name = ?, role = ?, designation = ?, department_id = ?, reports_to = ? WHERE id = ?');
-            $stmt->execute([$name, $role, $designation ?: null, $department_id, $reports_to, $editId]);
+            $stmt = $pdo->prepare('UPDATE users SET name = ?, email = ?, role = ?, designation = ?, department_id = ?, reports_to = ?, date_of_joining = ? WHERE id = ?');
+            $stmt->execute([$name, $email, $role, $designation ?: null, $department_id, $reports_to, $date_of_joining, $editId]);
+            if ($newPassword !== '') {
+                $hash = password_hash($newPassword, PASSWORD_DEFAULT);
+                $pdo->prepare('UPDATE users SET password_hash = ? WHERE id = ?')->execute([$hash, $editId]);
+            }
             $editSuccess = "Updated \"{$name}\".";
         }
     }
@@ -353,10 +368,12 @@ require __DIR__ . '/includes/layout_top.php';
         <button type="button" class="btn-edit-user"
           data-id="<?= (int)$u2['id'] ?>"
           data-name="<?= h($u2['name']) ?>"
+          data-email="<?= h($u2['email']) ?>"
           data-role="<?= h($curChoice) ?>"
           data-designation="<?= h($u2['designation'] ?? '') ?>"
           data-department="<?= $u2['department_id'] !== null ? (int)$u2['department_id'] : '' ?>"
           data-reports="<?= $u2['reports_to'] !== null ? (int)$u2['reports_to'] : '' ?>"
+          data-doj="<?= h($u2['date_of_joining'] ?? '') ?>"
           style="padding:4px 8px;font-size:12px;">Edit</button>
         <?php if ((int)$u2['id'] !== (int)current_user()['id'] && !$u2['active']): ?>
         <form method="post" onsubmit="return confirm('Permanently delete <?= h(addslashes($u2['name'])) ?>? This cannot be undone. Their past tasks/attendance stay, just unlinked from their name.');">
@@ -377,6 +394,8 @@ require __DIR__ . '/includes/layout_top.php';
       <input type="hidden" name="edit_user_id" id="edit_modal_id">
       <label>Name</label>
       <input type="text" name="edit_name" id="edit_modal_name" required>
+      <label>Email</label>
+      <input type="email" name="edit_email" id="edit_modal_email" required>
       <label>Role (controls access)</label>
       <select name="edit_role" id="edit_modal_role">
         <option value="founder">Founder</option>
@@ -400,6 +419,10 @@ require __DIR__ . '/includes/layout_top.php';
           <option value="<?= (int)$m['id'] ?>" data-self-id="<?= (int)$m['id'] ?>"><?= h($m['name']) ?> (<?= h(role_label($m['role'], $m['designation'])) ?>)</option>
         <?php endforeach; ?>
       </select>
+      <label>Date of Joining</label>
+      <input type="date" name="edit_date_of_joining" id="edit_modal_doj">
+      <label>New Password <span style="font-weight:normal;color:#999;">(leave blank to keep current)</span></label>
+      <input type="password" name="edit_new_password" id="edit_modal_password" minlength="6" placeholder="Leave blank to keep current">
       <div style="display:flex;gap:10px;margin-top:14px;">
         <button class="btn" type="submit" name="edit_user">Save Changes</button>
         <button type="button" class="btn-cancel-edit">Cancel</button>
@@ -413,18 +436,24 @@ document.addEventListener('DOMContentLoaded', function () {
   var overlay = document.getElementById('editUserOverlay');
   var idField = document.getElementById('edit_modal_id');
   var nameField = document.getElementById('edit_modal_name');
+  var emailField = document.getElementById('edit_modal_email');
   var roleField = document.getElementById('edit_modal_role');
   var desigField = document.getElementById('edit_modal_designation');
   var deptField = document.getElementById('edit_modal_department');
   var reportsField = document.getElementById('edit_modal_reports');
+  var dojField = document.getElementById('edit_modal_doj');
+  var passwordField = document.getElementById('edit_modal_password');
 
   function openModal(btn) {
     var id = btn.getAttribute('data-id');
     idField.value = id;
     nameField.value = btn.getAttribute('data-name') || '';
+    emailField.value = btn.getAttribute('data-email') || '';
     roleField.value = btn.getAttribute('data-role') || 'executive';
     desigField.value = btn.getAttribute('data-designation') || '';
     deptField.value = btn.getAttribute('data-department') || '';
+    dojField.value = btn.getAttribute('data-doj') || '';
+    passwordField.value = '';
 
     // Hide the "report to self" option, then restore the saved value.
     [].forEach.call(reportsField.options, function (opt) {
