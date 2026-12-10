@@ -94,14 +94,15 @@ function render_notification_email($heading, $message, $actionUrl = null, $actio
 }
 
 // Branded email for a task assignment/reassignment, with the task's details
-// laid out as labeled rows (Project, Title, Department, Priority, Deadline,
-// Description) instead of a single sentence. $task is an assoc array with
-// keys: actor_name, project_name, title, department_name, priority,
-// deadline (pre-formatted string or null), description (sanitized HTML or
-// null).
+// laid out as labeled rows (To, Project, Title, Department, Priority,
+// Deadline, Description) instead of a single sentence. $task is an assoc
+// array with keys: actor_name (who assigned it), assignee_name (who it's
+// assigned to), project_name, title, department_name, priority, deadline
+// (pre-formatted string or null), description (sanitized HTML or null).
 function render_task_assignment_email($task, $actionUrl = null) {
     $priorityLabels = ['urgent' => 'Urgent', 'high' => 'High', 'medium' => 'Medium', 'low' => 'Low'];
     $priority = $priorityLabels[$task['priority'] ?? ''] ?? ucfirst((string)($task['priority'] ?? '—'));
+    $actorName = $task['actor_name'] ?? 'Someone';
 
     $row = function ($label, $valueHtml) {
         return '<tr>
@@ -110,7 +111,8 @@ function render_task_assignment_email($task, $actionUrl = null) {
         </tr>';
     };
 
-    $rows = $row('Project', htmlspecialchars($task['project_name'] ?? '—'))
+    $rows = $row('To', htmlspecialchars($task['assignee_name'] ?? '—'))
+        . $row('Project', htmlspecialchars($task['project_name'] ?? '—'))
         . $row('Title', htmlspecialchars($task['title'] ?? '—'))
         . $row('Department', htmlspecialchars($task['department_name'] ?? '—'))
         . $row('Priority', htmlspecialchars($priority))
@@ -125,8 +127,7 @@ function render_task_assignment_email($task, $actionUrl = null) {
     return '
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden;">
         <div style="background-color: #7B1315; padding: 24px 32px;">
-            <h2 style="color: #ffffff; margin: 0; font-size: 20px;">This user has assigned you a task</h2>
-            <p style="color: #f0c0c0; margin: 6px 0 0; font-size: 13px;">' . htmlspecialchars($task['actor_name'] ?? '') . '</p>
+            <h2 style="color: #ffffff; margin: 0; font-size: 20px;">' . htmlspecialchars($actorName) . ' has assigned you a task</h2>
         </div>
         <div style="padding: 32px;">
             <table style="width:100%;border-collapse:collapse;">' . $rows . '</table>

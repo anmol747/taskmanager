@@ -123,6 +123,7 @@ function notify_task_assignment($userId, $taskId, $actorId, $task, $tab = 'my_ta
         $recipient = $recStmt->fetch();
         if ($recipient && $recipient['email']) {
             $cc = $ccManager ? team_lead_cc_for($userId) : [];
+            $task['assignee_name'] = $recipient['name'];
             $body = render_task_assignment_email($task, 'https://taskmanager.oddtusk.com/dashboard.php');
             send_app_email($recipient['email'], $recipient['name'], 'Task Manager: New task assigned to you', $body, $cc);
         }
