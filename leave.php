@@ -38,6 +38,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_request'])) {
         $leaveError = 'Please provide valid start and end dates.';
     } elseif (strtotime($endDate) < strtotime($startDate)) {
         $leaveError = 'End date cannot be before the start date.';
+    } elseif ($reason === '') {
+        $leaveError = 'Please provide a reason.';
     } else {
         $stmt = $pdo->prepare('INSERT INTO leave_requests (user_id, type, start_date, end_date, reason, status) VALUES (?,?,?,?,?,"pending")');
         $stmt->execute([$u['id'], $type, $startDate, $endDate, $reason !== '' ? $reason : null]);
@@ -198,7 +200,7 @@ if ($isAdmin) {
       </div>
     </div>
     <label>Reason</label>
-    <textarea name="reason" rows="3" placeholder="Optional"></textarea>
+    <textarea name="reason" rows="3" placeholder="Why do you need this?" required></textarea>
     <input type="hidden" name="create_request" value="1">
     <button class="btn" type="submit">Submit request</button>
   </form>
