@@ -81,7 +81,7 @@ $nav_badge_counts = get_unread_counts($u['id']);
     <a href="/departments.php" class="<?= ($active ?? '') === 'departments' ? 'active' : '' ?>">Departments</a>
     <?php endif; ?>
     <?php if ($u['role'] === 'founder'): ?>
-    <a href="/permissions.php" class="<?= ($active ?? '') === 'permissions' ? 'active' : '' ?>">Permissions</a>
+    <a href="/permissions.php" class="<?= ($active ?? '') === 'permissions' ? 'active' : '' ?>">Admin Panel</a>
     <?php endif; ?>
     <?php endif; ?>
 

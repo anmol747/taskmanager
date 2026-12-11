@@ -32,13 +32,13 @@ foreach ($pdo->query('SELECT role, perm_key, allowed FROM role_permissions')->fe
     $current[$row['role']][$row['perm_key']] = (int) $row['allowed'];
 }
 
-$page_title = 'Permissions';
+$page_title = 'Admin Panel';
 $active = 'permissions';
 require __DIR__ . '/includes/layout_top.php';
 ?>
 
 <div class="card">
-  <h3 style="margin-top:0;">Role Permissions</h3>
+  <h3 style="margin-top:0;">Admin Panel — Role Permissions</h3>
   <p style="color:var(--charcoal);font-size:13px;margin-top:-6px;">
     Controls what Hr, Team Lead and Executive can access. The Founder always has full access and isn't shown here.
   </p>
