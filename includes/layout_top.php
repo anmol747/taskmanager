@@ -180,10 +180,10 @@ $nav_badge_counts = get_unread_counts($u['id']);
 
     <?php if ($showPunchInPopup && !$openAttendance): ?>
     <div id="punchInOverlay" class="edit-user-overlay open">
-      <div class="edit-user-modal" style="text-align:center;">
+      <div class="edit-user-modal" style="text-align:center;position:relative;">
+        <button type="button" id="punchInCloseBtn" aria-label="Close" style="position:absolute;top:8px;right:10px;background:none;border:none;font-size:20px;line-height:1;color:#999;cursor:pointer;padding:4px;">&times;</button>
         <h3 style="margin-top:0;">Good day, <?= h(explode(' ', $u['name'])[0]) ?>!</h3>
-        <p id="punchInClock" style="font-size:28px;font-weight:bold;margin:10px 0;color:var(--ink);"></p>
-        <p style="color:#999;margin-bottom:18px;">Punch in to start tracking today's attendance.</p>
+        <p id="punchInClock" style="font-size:28px;font-weight:bold;margin:10px 0 18px;color:var(--ink);"></p>
         <button class="btn" id="punchInNowBtn" type="button" style="padding:10px 28px;">Punch In</button>
       </div>
     </div>
@@ -201,6 +201,7 @@ $nav_badge_counts = get_unread_counts($u['id']);
       }
       var punchInNowBtn = document.getElementById('punchInNowBtn');
       var punchInOverlay = document.getElementById('punchInOverlay');
+      var punchInCloseBtn = document.getElementById('punchInCloseBtn');
       var toggleInput = document.getElementById('punch-toggle-input');
       var toggleLabel = document.getElementById('punch-toggle-label');
 
@@ -224,6 +225,11 @@ $nav_badge_counts = get_unread_counts($u['id']);
           doPunch('punch_in').then(function () {
             if (punchInOverlay) punchInOverlay.classList.remove('open');
           });
+        });
+      }
+      if (punchInCloseBtn) {
+        punchInCloseBtn.addEventListener('click', function () {
+          if (punchInOverlay) punchInOverlay.classList.remove('open');
         });
       }
       if (toggleInput) {
