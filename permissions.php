@@ -12,7 +12,7 @@ if ($u['role'] !== 'founder') {
 ensure_role_permissions_table();
 
 $success = '';
-$roles = ['hr' => 'Hr', 'manager' => 'Team Lead', 'team' => 'Executive'];
+$roles = ['founder' => 'Founder', 'hr' => 'Hr', 'manager' => 'Team Lead', 'team' => 'Executive'];
 $catalog = permission_catalog();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_permissions'])) {
@@ -40,7 +40,7 @@ require __DIR__ . '/includes/layout_top.php';
 <div class="card">
   <h3 style="margin-top:0;">Role Permissions</h3>
   <p style="color:var(--charcoal);font-size:13px;margin-top:-6px;">
-    Controls what Hr, Team Lead and Executive can access. The Founder always has full access and isn't shown here.
+    Controls what Founder, Hr, Team Lead and Executive can access. Everything is currently allowed — uncheck anything you don't want a role to have. This page itself always stays open to the Founder, even if you uncheck something for Founder by mistake.
   </p>
   <?php if ($success): ?><div class="success"><?= h($success) ?></div><?php endif; ?>
   <form method="post">

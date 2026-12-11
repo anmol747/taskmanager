@@ -387,26 +387,37 @@ function ensure_role_permissions_table() {
         PRIMARY KEY (role, perm_key)
     )");
     $already = (int) $pdo->query('SELECT COUNT(*) FROM role_permissions')->fetchColumn();
-    if ($already) {
-        return;
+    if (!$already) {
+        // [role, perm_key, allowed] - matches what each role could already do
+        // before this feature existed.
+        $defaults = [
+            ['hr', 'assign_task', 1], ['manager', 'assign_task', 1], ['team', 'assign_task', 1],
+            ['hr', 'board', 1],       ['manager', 'board', 1],       ['team', 'board', 1],
+            ['hr', 'projects', 1],    ['manager', 'projects', 1],    ['team', 'projects', 0],
+            ['hr', 'team_tasks', 1],  ['manager', 'team_tasks', 1],  ['team', 'team_tasks', 0],
+            ['hr', 'time_tracking', 1], ['manager', 'time_tracking', 1], ['team', 'time_tracking', 1],
+            ['hr', 'reports', 1],     ['manager', 'reports', 1],     ['team', 'reports', 1],
+            ['hr', 'notes', 1],       ['manager', 'notes', 1],       ['team', 'notes', 1],
+            ['hr', 'attendance_report', 1], ['manager', 'attendance_report', 1], ['team', 'attendance_report', 1],
+            ['hr', 'manage_users', 1], ['manager', 'manage_users', 0], ['team', 'manage_users', 0],
+            ['hr', 'manage_departments', 1], ['manager', 'manage_departments', 0], ['team', 'manage_departments', 0],
+        ];
+        $stmt = $pdo->prepare('INSERT INTO role_permissions (role, perm_key, allowed) VALUES (?,?,?)');
+        foreach ($defaults as $d) {
+            $stmt->execute($d);
+        }
     }
-    // [role, perm_key, allowed] - matches what each role could already do
-    // before this feature existed.
-    $defaults = [
-        ['hr', 'assign_task', 1], ['manager', 'assign_task', 1], ['team', 'assign_task', 1],
-        ['hr', 'board', 1],       ['manager', 'board', 1],       ['team', 'board', 1],
-        ['hr', 'projects', 1],    ['manager', 'projects', 1],    ['team', 'projects', 0],
-        ['hr', 'team_tasks', 1],  ['manager', 'team_tasks', 1],  ['team', 'team_tasks', 0],
-        ['hr', 'time_tracking', 1], ['manager', 'time_tracking', 1], ['team', 'time_tracking', 1],
-        ['hr', 'reports', 1],     ['manager', 'reports', 1],     ['team', 'reports', 1],
-        ['hr', 'notes', 1],       ['manager', 'notes', 1],       ['team', 'notes', 1],
-        ['hr', 'attendance_report', 1], ['manager', 'attendance_report', 1], ['team', 'attendance_report', 1],
-        ['hr', 'manage_users', 1], ['manager', 'manage_users', 0], ['team', 'manage_users', 0],
-        ['hr', 'manage_departments', 1], ['manager', 'manage_departments', 0], ['team', 'manage_departments', 0],
-    ];
-    $stmt = $pdo->prepare('INSERT INTO role_permissions (role, perm_key, allowed) VALUES (?,?,?)');
-    foreach ($defaults as $d) {
-        $stmt->execute($d);
+
+    // Founder rows added later (so Founder can be shown and controlled in
+    // the Permissions page too) - backfill with "allowed" for every key
+    // that doesn't already have a founder row, whether this is a brand new
+    // table or one that already existed from before Founder was added here.
+    $hasFounder = (int) $pdo->query("SELECT COUNT(*) FROM role_permissions WHERE role = 'founder'")->fetchColumn();
+    if (!$hasFounder) {
+        $insert = $pdo->prepare('INSERT IGNORE INTO role_permissions (role, perm_key, allowed) VALUES (?,?,1)');
+        foreach (array_keys(permission_catalog()) as $permKey) {
+            $insert->execute(['founder', $permKey]);
+        }
     }
 }
 
@@ -427,15 +438,14 @@ function permission_catalog() {
     ];
 }
 
-// Whether $user can access $permKey. Founder always can (not stored/
-// restrictable). Hr/Team Lead/Executive are looked up in role_permissions;
-// missing row defaults to allowed (fails open rather than silently locking
-// out a key that hasn't been seeded yet).
+// Whether $user can access $permKey. Founder, Hr, Team Lead and Executive
+// are all looked up in role_permissions, so the Founder can control their
+// own access too (the Permissions page itself stays open to Founder no
+// matter what, via a direct role check, so this can't lock them out of
+// undoing a mistake). Missing row defaults to allowed (fails open rather
+// than silently locking out a key that hasn't been seeded yet).
 function user_can($user, $permKey) {
     global $pdo;
-    if (($user['role'] ?? '') === 'founder') {
-        return true;
-    }
     ensure_role_permissions_table();
     $stmt = $pdo->prepare('SELECT allowed FROM role_permissions WHERE role = ? AND perm_key = ?');
     $stmt->execute([$user['role'] ?? '', $permKey]);
