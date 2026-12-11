@@ -203,6 +203,10 @@ if ($employeeId) {
 }
 ?>
 
+<?php if (($_GET['task_deleted'] ?? '') === '1'): ?>
+  <p style="background:#e6f7ec;color:#1a7a3f;padding:10px 14px;border-radius:8px;font-size:14px;">Task deleted.</p>
+<?php endif; ?>
+
 <div class="icon-stat-row">
   <div class="icon-stat"><span class="icon-box">&#128194;</span><div><small>Active projects</small><strong><?= $projectCount ?></strong></div></div>
   <div class="icon-stat"><span class="icon-box">&#9888;</span><div><small>Overdue tasks</small><strong><?= $overdueCount ?></strong></div></div>

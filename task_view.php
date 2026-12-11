@@ -141,6 +141,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_attachment'])) {
     exit;
 }
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_task'])) {
+    if (!$canEdit) {
+        die('You are not allowed to delete this task.');
+    }
+    // Attachment rows cascade-delete with the task, but the uploaded files
+    // themselves live on disk - remove those first so nothing is orphaned.
+    $fileStmt = $pdo->prepare('SELECT stored_name FROM attachments WHERE task_id = ?');
+    $fileStmt->execute([$taskId]);
+    foreach ($fileStmt->fetchAll() as $f) {
+        @unlink(__DIR__ . '/uploads/tasks/' . basename($f['stored_name']));
+    }
+    $pdo->prepare('DELETE FROM tasks WHERE id = ?')->execute([$taskId]);
+    header('Location: /dashboard.php?task_deleted=1');
+    exit;
+}
+
 require_once __DIR__ . '/includes/layout_top.php';
 
 $comments = $pdo->prepare('SELECT c.*, usr.name AS author_name FROM comments c JOIN users usr ON usr.id = c.user_id WHERE c.task_id = ? ORDER BY c.created_at ASC');
@@ -223,6 +239,22 @@ $attachments = $attachments->fetchAll();
       <button class="btn" type="submit" name="edit_task">Save changes</button>
     </form>
   </details>
+  <form method="post" id="deleteTaskForm" style="margin-top:14px;display:inline-block;">
+    <input type="hidden" name="delete_task" value="1">
+    <button class="btn" type="submit" style="background:#C9473F;border-color:#C9473F;">Delete Task</button>
+  </form>
+  <script>
+  (function () {
+    var f = document.getElementById('deleteTaskForm');
+    if (f) {
+      f.addEventListener('submit', function (e) {
+        if (!confirm('Delete this task permanently? This also removes its comments and attachments. This cannot be undone.')) {
+          e.preventDefault();
+        }
+      });
+    }
+  })();
+  </script>
   <?php endif; ?>
 
   <?php if ($attachments): ?>
