@@ -17,19 +17,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['clock_action'])) {
 
     if ($action === 'clock_in') {
         $mode = ($_POST['mode'] ?? 'office') === 'remote' ? 'remote' : 'office';
-        $check = $pdo->prepare('SELECT id, clock_out FROM attendance WHERE user_id = ? AND date = ?');
-        $check->execute([$u['id'], $today]);
-        $row = $check->fetch();
-        // Only clock in if there's no row yet for today, or today's row has
-        // no clock_in recorded (defensive — normally this branch won't be
-        // reachable from the UI once clocked in).
-        if (!$row) {
+        // Each punch is its own session now, so a new day can have more than
+        // one clock_in/clock_out pair (e.g. an accidental punch-out, then
+        // punching back in) - only block it if a session is already open.
+        if (!current_open_attendance($u)) {
             $stmt = $pdo->prepare('INSERT INTO attendance (user_id, date, clock_in, mode) VALUES (?,?,NOW(),?)');
             $stmt->execute([$u['id'], $today, $mode]);
         }
     } elseif ($action === 'clock_out') {
-        $stmt = $pdo->prepare('UPDATE attendance SET clock_out = NOW() WHERE user_id = ? AND date = ? AND clock_in IS NOT NULL AND clock_out IS NULL');
-        $stmt->execute([$u['id'], $today]);
+        $stmt = $pdo->prepare('UPDATE attendance SET clock_out = NOW() WHERE user_id = ? AND clock_in IS NOT NULL AND clock_out IS NULL');
+        $stmt->execute([$u['id']]);
     }
 
     header('Location: /attendance.php');
@@ -38,13 +35,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['clock_action'])) {
 
 require_once __DIR__ . '/includes/layout_top.php';
 
-// Today's row for the current user.
-$todayStmt = $pdo->prepare('SELECT * FROM attendance WHERE user_id = ? AND date = ?');
+// Today's sessions for the current user - there can be more than one now
+// (e.g. an accidental punch-out, then punching back in).
+$todayStmt = $pdo->prepare('SELECT * FROM attendance WHERE user_id = ? AND date = ? ORDER BY clock_in ASC');
 $todayStmt->execute([$u['id'], $today]);
-$todayRow = $todayStmt->fetch();
+$todaySessions = $todayStmt->fetchAll();
+$todayRow = $todaySessions ? $todaySessions[0] : null; // earliest session, for "Clocked in since"
+$openSession = current_open_attendance($u);
 
-$isClockedIn = $todayRow && $todayRow['clock_in'] && !$todayRow['clock_out'];
-$isDoneForToday = $todayRow && $todayRow['clock_in'] && $todayRow['clock_out'];
+$isClockedIn = (bool) $openSession;
+$isDoneForToday = !$openSession && count($todaySessions) > 0;
 
 function format_hours($seconds) {
     $h = floor($seconds / 3600);
@@ -52,14 +52,15 @@ function format_hours($seconds) {
     return $h . 'h ' . $m . 'm';
 }
 
-// Stat boxes: hours today + days present this month.
+// Stat boxes: hours today (sum of every session today) + days present this month.
 $hoursTodaySeconds = 0;
-if ($todayRow && $todayRow['clock_in']) {
-    $end = $todayRow['clock_out'] ? strtotime($todayRow['clock_out']) : time();
-    $hoursTodaySeconds = max(0, $end - strtotime($todayRow['clock_in']));
+foreach ($todaySessions as $s) {
+    if (!$s['clock_in']) continue;
+    $end = $s['clock_out'] ? strtotime($s['clock_out']) : time();
+    $hoursTodaySeconds += max(0, $end - strtotime($s['clock_in']));
 }
 
-$monthStmt = $pdo->prepare("SELECT COUNT(*) FROM attendance WHERE user_id = ? AND clock_in IS NOT NULL AND DATE_FORMAT(date, '%Y-%m') = DATE_FORMAT(CURDATE(), '%Y-%m')");
+$monthStmt = $pdo->prepare("SELECT COUNT(DISTINCT date) FROM attendance WHERE user_id = ? AND clock_in IS NOT NULL AND DATE_FORMAT(date, '%Y-%m') = DATE_FORMAT(CURDATE(), '%Y-%m')");
 $monthStmt->execute([$u['id']]);
 $daysPresentThisMonth = (int) $monthStmt->fetchColumn();
 
@@ -93,11 +94,17 @@ foreach ($calHolidaysStmt->fetchAll() as $r) {
 $isAdmin = is_founder_or_hr($u);
 $isLead = is_lead($u);
 $teamRows = [];
+// A user can have more than one session today now, so pick whichever one
+// represents their current status: the open session if there is one,
+// otherwise their most recent session today.
 $sql = "SELECT usr.id AS user_id, usr.name, usr.designation, d.name AS department_name,
     a.clock_in, a.clock_out, a.mode
   FROM users usr
   LEFT JOIN departments d ON d.id = usr.department_id
-  LEFT JOIN attendance a ON a.user_id = usr.id AND a.date = ?
+  LEFT JOIN attendance a ON a.id = (
+      SELECT a2.id FROM attendance a2 WHERE a2.user_id = usr.id AND a2.date = ?
+      ORDER BY (a2.clock_out IS NULL) DESC, a2.clock_in DESC LIMIT 1
+  )
   WHERE usr.active = 1
   ORDER BY usr.name";
 $teamStmt = $pdo->prepare($sql);
@@ -125,10 +132,23 @@ foreach ($viewableUsers as $vUser) {
     }
 }
 
-$viewCalAttendanceStmt = $pdo->prepare('SELECT * FROM attendance WHERE user_id = ? AND date BETWEEN ? AND ?');
+// A day can have more than one session now - fold them into one summary
+// row per date: earliest clock_in, latest clock_out (null if any session
+// that day is still open), and total seconds worked that day.
+$viewCalAttendanceStmt = $pdo->prepare('SELECT * FROM attendance WHERE user_id = ? AND date BETWEEN ? AND ? ORDER BY clock_in ASC');
 $viewCalAttendanceStmt->execute([$viewUserId, $monthStart, $monthEnd]);
 foreach ($viewCalAttendanceStmt->fetchAll() as $r) {
-    $viewCalAttendanceByDate[$r['date']] = $r;
+    $d = $r['date'];
+    if (!isset($viewCalAttendanceByDate[$d])) {
+        $viewCalAttendanceByDate[$d] = ['clock_in' => $r['clock_in'], 'clock_out' => $r['clock_out'], 'mode' => $r['mode'], 'total_seconds' => 0];
+    }
+    if (!$r['clock_out']) {
+        $viewCalAttendanceByDate[$d]['clock_out'] = null;
+    } elseif ($viewCalAttendanceByDate[$d]['clock_out']) {
+        $viewCalAttendanceByDate[$d]['clock_out'] = max($viewCalAttendanceByDate[$d]['clock_out'], $r['clock_out']);
+    }
+    $end = $r['clock_out'] ? strtotime($r['clock_out']) : time();
+    $viewCalAttendanceByDate[$d]['total_seconds'] += max(0, $end - strtotime($r['clock_in']));
 }
 // Status dot colors — same palette language as the Board and the Horalo
 // reference attendance view (green/amber/blue/gray dots, not maroon badges).
@@ -142,12 +162,14 @@ function attendance_status_dot($clockIn, $clockOut) {
 <div class="card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;">
   <div>
     <h3 style="margin:0 0 4px;">Your day</h3>
-    <?php if ($isClockedIn): ?>
-      <p style="margin:0;color:var(--charcoal);">Clocked in since <strong><?= h(date('h:i A', strtotime($todayRow['clock_in']))) ?></strong> &middot; <?= h(ucfirst($todayRow['mode'])) ?></p>
-    <?php elseif ($isDoneForToday): ?>
-      <p style="margin:0;color:var(--charcoal);"><?= h(date('h:i A', strtotime($todayRow['clock_in']))) ?> &ndash; <?= h(date('h:i A', strtotime($todayRow['clock_out']))) ?> &middot; <?= h(ucfirst($todayRow['mode'])) ?> &middot; <?= h(format_hours(strtotime($todayRow['clock_out']) - strtotime($todayRow['clock_in']))) ?> worked</p>
+    <?php if (!$todaySessions): ?>
+      <p style="margin:0;color:var(--charcoal);">Not clocked in today. Use the Punch In switch at the top of the page.</p>
     <?php else: ?>
-      <p style="margin:0;color:var(--charcoal);">Not clocked in today.</p>
+      <p style="margin:0;color:var(--charcoal);">
+        <?php foreach ($todaySessions as $i => $s): ?>
+          <?= $i > 0 ? ' &middot; ' : '' ?><?= h(date('h:i A', strtotime($s['clock_in']))) ?><?= $s['clock_out'] ? ' – ' . h(date('h:i A', strtotime($s['clock_out']))) : ' (ongoing)' ?>
+        <?php endforeach; ?>
+      </p>
     <?php endif; ?>
   </div>
   <?php if ($isClockedIn): ?>
@@ -155,14 +177,14 @@ function attendance_status_dot($clockIn, $clockOut) {
       <input type="hidden" name="clock_action" value="clock_out">
       <button class="btn attendance-clockout-btn" type="submit">Clock out</button>
     </form>
-  <?php elseif (!$isDoneForToday): ?>
+  <?php else: ?>
     <form method="post" style="margin:0;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
       <input type="hidden" name="clock_action" value="clock_in">
       <span class="pill-toggle">
         <label style="padding:5px 12px;font-size:13px;cursor:pointer;"><input type="radio" name="mode" value="office" checked style="width:auto;margin-right:5px;">Office</label>
         <label style="padding:5px 12px;font-size:13px;cursor:pointer;"><input type="radio" name="mode" value="remote" style="width:auto;margin-right:5px;">Remote</label>
       </span>
-      <button class="btn attendance-clockin-btn" type="submit" style="margin:0;">Clock in</button>
+      <button class="btn attendance-clockin-btn" type="submit" style="margin:0;"><?= $todaySessions ? 'Clock in again' : 'Clock in' ?></button>
     </form>
   <?php endif; ?>
 </div>
@@ -231,7 +253,7 @@ function attendance_status_dot($clockIn, $clockOut) {
         <?php if ($viewAttendanceRow && $viewAttendanceRow['clock_in']): [, $dotColor] = attendance_status_dot($viewAttendanceRow['clock_in'], $viewAttendanceRow['clock_out']); ?>
           <span class="status-dot-badge"><span class="dot" style="background:<?= h($dotColor) ?>;"></span></span>
           <div style="font-size:10px;color:#999;line-height:1.3;">
-            <?= h(date('h:i A', strtotime($viewAttendanceRow['clock_in']))) ?><?= $viewAttendanceRow['clock_out'] ? ' – ' . h(date('h:i A', strtotime($viewAttendanceRow['clock_out']))) : '' ?>
+            <?= h(format_hours($viewAttendanceRow['total_seconds'])) ?>
           </div>
         <?php else: ?>
           <span class="status-dot-badge"><span class="dot" style="background:#ccc;"></span></span>

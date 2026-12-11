@@ -575,6 +575,70 @@ function save_user_avatar($userId, $fileField, $oldAvatar) {
     return true;
 }
 
+// Statuses the UI shows to the user as "Processing".
+function is_processing_status($status) {
+    return in_array($status, ['in_progress', 'changes_requested'], true);
+}
+
+// Self-healing: give tasks the columns needed to auto-track time spent
+// "Processing", split into time spent before vs after the due date.
+function ensure_task_time_columns() {
+    global $pdo;
+    try {
+        $pdo->exec("ALTER TABLE tasks ADD COLUMN processing_since DATETIME DEFAULT NULL");
+    } catch (PDOException $e) {
+    }
+    try {
+        $pdo->exec("ALTER TABLE tasks ADD COLUMN worked_seconds INT NOT NULL DEFAULT 0");
+    } catch (PDOException $e) {
+    }
+    try {
+        $pdo->exec("ALTER TABLE tasks ADD COLUMN overdue_seconds INT NOT NULL DEFAULT 0");
+    } catch (PDOException $e) {
+    }
+}
+
+// Call this right after any UPDATE tasks SET status = ?. Starts the task's
+// processing clock when it enters a "Processing" status, and when it
+// leaves one, banks the elapsed time - split at the task's due_date, so
+// time spent before the deadline counts as worked_seconds and time spent
+// after it counts as overdue_seconds.
+function apply_task_status_timer($taskId, $oldStatus, $newStatus) {
+    global $pdo;
+    ensure_task_time_columns();
+    $wasProcessing = is_processing_status($oldStatus);
+    $isProcessing = is_processing_status($newStatus);
+    if ($wasProcessing === $isProcessing) {
+        return; // no edge: still processing, or still not processing
+    }
+    if ($isProcessing) {
+        $pdo->prepare('UPDATE tasks SET processing_since = NOW() WHERE id = ?')->execute([$taskId]);
+        return;
+    }
+    // Leaving a processing status - bank the elapsed time.
+    $stmt = $pdo->prepare('SELECT processing_since, due_date FROM tasks WHERE id = ?');
+    $stmt->execute([$taskId]);
+    $row = $stmt->fetch();
+    if (!$row || !$row['processing_since']) {
+        return;
+    }
+    $start = strtotime($row['processing_since']);
+    $now = time();
+    $due = $row['due_date'] ? strtotime($row['due_date']) : null;
+    if ($due === null || $due >= $now) {
+        $worked = max(0, $now - $start);
+        $overdue = 0;
+    } elseif ($due <= $start) {
+        $worked = 0;
+        $overdue = max(0, $now - $start);
+    } else {
+        $worked = max(0, $due - $start);
+        $overdue = max(0, $now - $due);
+    }
+    $pdo->prepare('UPDATE tasks SET processing_since = NULL, worked_seconds = worked_seconds + ?, overdue_seconds = overdue_seconds + ? WHERE id = ?')
+        ->execute([$worked, $overdue, $taskId]);
+}
+
 // Self-healing: create the attendance table the first time it's needed,
 // so this feature doesn't require a manual schema.sql re-import on the live DB.
 function ensure_attendance_table() {
@@ -589,6 +653,34 @@ function ensure_attendance_table() {
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         UNIQUE KEY uniq_user_date (user_id, date)
     )");
+    // Self-heal: allow more than one punch in/out session per day (e.g. an
+    // accidental punch-out followed by punching back in) - drop the old
+    // one-row-per-day constraint.
+    try {
+        $pdo->exec("ALTER TABLE attendance DROP INDEX uniq_user_date");
+    } catch (PDOException $e) {
+        // Already dropped (or never existed on a fresh install) - ignore.
+    }
+}
+
+// Is $user currently on an open punch-in session (clocked in, not yet out)?
+// Returns the open attendance row, or null.
+function current_open_attendance($user) {
+    global $pdo;
+    ensure_attendance_table();
+    $stmt = $pdo->prepare('SELECT * FROM attendance WHERE user_id = ? AND clock_in IS NOT NULL AND clock_out IS NULL ORDER BY clock_in DESC LIMIT 1');
+    $stmt->execute([$user['id']]);
+    return $stmt->fetch() ?: null;
+}
+
+// Whether $user has punched in at all today (used to decide whether to show
+// the once-a-day Punch In popup).
+function has_punched_in_today($user) {
+    global $pdo;
+    ensure_attendance_table();
+    $stmt = $pdo->prepare('SELECT COUNT(*) FROM attendance WHERE user_id = ? AND date = CURDATE() AND clock_in IS NOT NULL');
+    $stmt->execute([$user['id']]);
+    return (int) $stmt->fetchColumn() > 0;
 }
 
 // Self-healing: create the leave_requests table the first time it's needed,

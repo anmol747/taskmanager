@@ -59,7 +59,7 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
             GROUP BY t.assignee_id
         ) tc ON tc.assignee_id = u.id
         LEFT JOIN (
-            SELECT user_id, COUNT(*) days_present
+            SELECT user_id, COUNT(DISTINCT date) days_present
             FROM attendance
             WHERE clock_in IS NOT NULL AND date BETWEEN ? AND ? AND user_id IN ($placeholders)
             GROUP BY user_id
@@ -135,7 +135,7 @@ while ($cursor <= $endTs) {
     $cursor = strtotime('+1 day', $cursor);
 }
 $expectedWorkdaySlots = $weekdayCount * count($visibleUserIds);
-$stmt = $pdo->prepare("SELECT COUNT(*) c FROM attendance
+$stmt = $pdo->prepare("SELECT COUNT(DISTINCT CONCAT(user_id, '_', date)) c FROM attendance
     WHERE clock_in IS NOT NULL AND date BETWEEN ? AND ? AND user_id IN ($placeholders)");
 $stmt->execute(array_merge([$from, $to], $visibleUserIds));
 $daysWithClockIn = (int) $stmt->fetch()['c'];
@@ -176,7 +176,7 @@ $sql = "SELECT u.id, u.name, d.name AS department_name,
         GROUP BY t.assignee_id
     ) tc ON tc.assignee_id = u.id
     LEFT JOIN (
-        SELECT user_id, COUNT(*) days_present
+        SELECT user_id, COUNT(DISTINCT date) days_present
         FROM attendance
         WHERE clock_in IS NOT NULL AND date BETWEEN ? AND ? AND user_id IN ($placeholders)
         GROUP BY user_id

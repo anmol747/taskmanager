@@ -14,7 +14,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_status'])) {
     $allowed = array_keys(simple_status_options());
 
     // Only the person currently holding the task can change its status (admins can override).
-    $check = $pdo->prepare('SELECT assignee_id, created_by, title FROM tasks WHERE id = ?');
+    $check = $pdo->prepare('SELECT assignee_id, created_by, title, status FROM tasks WHERE id = ?');
     $check->execute([$taskId]);
     $row = $check->fetch();
     $isHolder = $row && (int)$row['assignee_id'] === (int)$u['id'];
@@ -22,6 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_status'])) {
     if (($isHolder || is_founder_or_hr($u)) && in_array($newStatus, $allowed, true)) {
         $stmt = $pdo->prepare('UPDATE tasks SET status = ? WHERE id = ?');
         $stmt->execute([$newStatus, $taskId]);
+        apply_task_status_timer($taskId, $row['status'], $newStatus);
         $log = $pdo->prepare('INSERT INTO activity_logs (task_id, user_id, action, new_value) VALUES (?,?,?,?)');
         $log->execute([$taskId, $u['id'], 'status_changed', $newStatus]);
 
@@ -63,7 +64,10 @@ function render_group($title, $rows, $newIds = []) {
     foreach ($rows as $t) {
         $fileNote = $t['attachment_count'] > 0 ? ' <span title="File attached">&#128206;</span>' : '';
         $newNote = in_array((int)$t['id'], $newIds, true) ? ' <span class="task-new-dot" title="New comment or update"></span>' : '';
-        echo '<tr><td><a href="/task_view.php?id=' . (int)$t['id'] . '">' . h($t['title']) . '</a>' . $fileNote . $newNote . '</td>';
+        $isOverdueProcessing = is_processing_status($t['status']) && $t['due_date'] && strtotime($t['due_date']) < time();
+        $rowStyle = $isOverdueProcessing ? ' style="background:#FBE7E7;"' : '';
+        echo '<tr' . $rowStyle . '><td><a href="/task_view.php?id=' . (int)$t['id'] . '">' . h($t['title']) . '</a>' . $fileNote . $newNote
+            . ($isOverdueProcessing ? ' <span style="color:#C9473F;font-size:11px;font-weight:bold;">OVERDUE</span>' : '') . '</td>';
         echo '<td>' . h($t['creator_name'] ?? '—') . '</td><td>' . h($t['project_name']) . '</td>';
         echo '<td><form method="post" style="display:inline">';
         echo '<input type="hidden" name="task_id" value="' . (int)$t['id'] . '">';

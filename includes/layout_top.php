@@ -4,6 +4,11 @@ require_once __DIR__ . '/auth.php';
 require_login();
 $u = current_user();
 
+// Punch In popup: shown once a day, the first time this user loads any
+// page, if they haven't punched in at all today yet.
+$showPunchInPopup = !has_punched_in_today($u);
+$openAttendance = current_open_attendance($u);
+
 // Opening "My Tasks" or "Team Tasks": grab which tasks had new activity
 // (so the page can highlight those rows), then clear that tab's badge.
 $newly_notified_task_ids = [];
@@ -103,6 +108,13 @@ $nav_badge_counts = get_unread_counts($u['id']);
         <div id="global-search-results" class="global-search-results" style="display:none;"></div>
       </div>
       <div class="topbar-user">
+        <label class="push-toggle" id="punch-toggle-wrap" title="Punch in / out">
+          <span class="push-toggle-label" id="punch-toggle-label"><?= $openAttendance ? ('Punched in ' . h(date('h:i A', strtotime($openAttendance['clock_in'])))) : 'Punch In' ?></span>
+          <span class="push-toggle-switch">
+            <input type="checkbox" id="punch-toggle-input" <?= $openAttendance ? 'checked' : '' ?>>
+            <span class="push-toggle-slider"></span>
+          </span>
+        </label>
         <label class="push-toggle" id="push-toggle-wrap" title="Browser notifications" style="display:none;">
           <span class="push-toggle-label">&#128276; Notifications</span>
           <span class="push-toggle-switch">
@@ -165,6 +177,63 @@ $nav_badge_counts = get_unread_counts($u['id']);
       }
     })();
     </script>
+
+    <?php if ($showPunchInPopup && !$openAttendance): ?>
+    <div id="punchInOverlay" class="edit-user-overlay open">
+      <div class="edit-user-modal" style="text-align:center;">
+        <h3 style="margin-top:0;">Good day, <?= h(explode(' ', $u['name'])[0]) ?>!</h3>
+        <p id="punchInClock" style="font-size:28px;font-weight:bold;margin:10px 0;color:var(--ink);"></p>
+        <p style="color:#999;margin-bottom:18px;">Punch in to start tracking today's attendance.</p>
+        <button class="btn" id="punchInNowBtn" type="button" style="padding:10px 28px;">Punch In</button>
+      </div>
+    </div>
+    <?php endif; ?>
+
+    <script>
+    (function () {
+      var clockEl = document.getElementById('punchInClock');
+      if (clockEl) {
+        function tick() {
+          clockEl.textContent = new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+        }
+        tick();
+        setInterval(tick, 1000);
+      }
+      var punchInNowBtn = document.getElementById('punchInNowBtn');
+      var punchInOverlay = document.getElementById('punchInOverlay');
+      var toggleInput = document.getElementById('punch-toggle-input');
+      var toggleLabel = document.getElementById('punch-toggle-label');
+
+      function setPunchedInUI(punchedIn, since) {
+        if (toggleInput) toggleInput.checked = punchedIn;
+        if (toggleLabel) toggleLabel.textContent = punchedIn ? ('Punched in ' + since) : 'Punch In';
+      }
+
+      function doPunch(action) {
+        var body = new URLSearchParams({ action: action });
+        return fetch('/attendance_punch.php', { method: 'POST', body: body })
+          .then(function (r) { return r.json(); })
+          .then(function (data) {
+            if (data && data.ok) setPunchedInUI(data.punched_in, data.since);
+            return data;
+          });
+      }
+
+      if (punchInNowBtn) {
+        punchInNowBtn.addEventListener('click', function () {
+          doPunch('punch_in').then(function () {
+            if (punchInOverlay) punchInOverlay.classList.remove('open');
+          });
+        });
+      }
+      if (toggleInput) {
+        toggleInput.addEventListener('change', function () {
+          doPunch(toggleInput.checked ? 'punch_in' : 'punch_out');
+        });
+      }
+    })();
+    </script>
+
     <script>
     (function () {
       var input = document.getElementById('global-search-input');

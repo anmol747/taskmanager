@@ -22,7 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['move_task'])) {
     }
     $newStatus = $columns[$columnLabel];
 
-    $check = $pdo->prepare('SELECT assignee_id, created_by, title FROM tasks WHERE id = ?');
+    $check = $pdo->prepare('SELECT assignee_id, created_by, title, status FROM tasks WHERE id = ?');
     $check->execute([$taskId]);
     $row = $check->fetch();
     $isHolder = $row && (int)$row['assignee_id'] === (int)$u['id'];
@@ -34,6 +34,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['move_task'])) {
 
     $stmt = $pdo->prepare('UPDATE tasks SET status = ? WHERE id = ?');
     $stmt->execute([$newStatus, $taskId]);
+    apply_task_status_timer($taskId, $row['status'], $newStatus);
     $log = $pdo->prepare('INSERT INTO activity_logs (task_id, user_id, action, new_value) VALUES (?,?,?,?)');
     $log->execute([$taskId, $u['id'], 'status_changed', $newStatus]);
 
