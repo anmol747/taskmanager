@@ -4,7 +4,7 @@ $active = 'notes';
 // Auth + POST handling run before layout_top.php (which echoes the page
 // shell) so any header('Location: ...') redirect below can still be sent.
 require_once __DIR__ . '/includes/auth.php';
-require_login();
+require_permission('notes');
 
 $u = current_user();
 ensure_notes_table();

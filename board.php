@@ -1,6 +1,8 @@
 <?php
 $page_title = 'Board';
 $active = 'board';
+require_once __DIR__ . '/includes/auth.php';
+require_permission('board');
 require_once __DIR__ . '/includes/layout_top.php';
 
 $u = current_user();

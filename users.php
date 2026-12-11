@@ -1,32 +1,31 @@
 <?php
 require_once __DIR__ . '/includes/auth.php';
-require_role(['admin']);
+require_permission('manage_users');
 
 $error = '';
 $success = '';
 
-// Display label for a stored role + designation: admin shows as Founder unless
-// the designation says Hr/HR, manager shows as Team Lead, team shows as Executive.
+// Display label for a stored role: founder/hr shown as-is, manager shows as
+// Team Lead, team shows as Executive.
 function role_label($role, $designation = '') {
-    if ($role === 'admin') {
-        return (stripos((string)$designation, 'hr') === 0) ? 'Hr' : 'Founder';
-    }
+    if ($role === 'founder') return 'Founder';
+    if ($role === 'hr') return 'Hr';
     if ($role === 'manager') return 'Team Lead';
     if ($role === 'team') return 'Executive';
     return ucfirst($role);
 }
 
 $departments = $pdo->query('SELECT id, name FROM departments ORDER BY name')->fetchAll();
-$managers = $pdo->query("SELECT id, name, role, designation, department_id FROM users WHERE role IN ('admin','manager') AND active = 1 ORDER BY name")->fetchAll();
+$managers = $pdo->query("SELECT id, name, role, designation, department_id FROM users WHERE role IN ('founder','hr','manager') AND active = 1 ORDER BY name")->fetchAll();
 
-// The four role choices shown in the UI map onto the underlying role enum
-// (admin/manager/team) plus a designation convention:
-//   Founder / Hr   -> role=admin,   designation = whatever is typed (manual)
-//   Team Lead      -> role=manager, designation = "<Department> (Team Lead)" (auto)
-//   Executive      -> role=team,    designation = "<Department> Executive"   (auto)
+// The four role choices shown in the UI map onto the underlying role enum:
+//   Founder   -> role=founder, designation = whatever is typed (manual)
+//   Hr        -> role=hr,      designation = whatever is typed (manual)
+//   Team Lead -> role=manager, designation = "<Department> (Team Lead)" (auto)
+//   Executive -> role=team,    designation = "<Department> Executive"   (auto)
 $role_choices = [
-    'founder'    => 'admin',
-    'hr'         => 'admin',
+    'founder'    => 'founder',
+    'hr'         => 'hr',
     'team_lead'  => 'manager',
     'executive'  => 'team',
 ];
@@ -288,7 +287,7 @@ require __DIR__ . '/includes/layout_top.php';
                 'id' => (int)$m['id'],
                 'label' => $m['name'] . ' (' . role_label($m['role'], $m['designation']) . ')',
                 'department_id' => $m['department_id'] !== null ? (int)$m['department_id'] : null,
-                'is_common' => $m['role'] === 'admin', // Founder / Hr
+                'is_common' => in_array($m['role'], ['founder', 'hr'], true),
             ];
         }, $managers)) ?>;
 
@@ -361,7 +360,8 @@ require __DIR__ . '/includes/layout_top.php';
         </form>
         <?php
           $curChoice = 'executive';
-          if ($u2['role'] === 'admin') { $curChoice = (stripos((string)$u2['designation'], 'hr') === 0) ? 'hr' : 'founder'; }
+          if ($u2['role'] === 'founder') { $curChoice = 'founder'; }
+          elseif ($u2['role'] === 'hr') { $curChoice = 'hr'; }
           elseif ($u2['role'] === 'manager') { $curChoice = 'team_lead'; }
           elseif ($u2['role'] === 'team') { $curChoice = 'executive'; }
         ?>

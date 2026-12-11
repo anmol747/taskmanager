@@ -126,7 +126,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_comment'])) {
             } elseif ((int)$rid === (int)$task['created_by']) {
                 $tab = 'tasks';
             } else {
-                $tab = in_array($otherRoles[(int)$rid] ?? '', ['admin', 'manager'], true) ? 'tasks' : 'my_tasks';
+                $tab = in_array($otherRoles[(int)$rid] ?? '', ['founder', 'hr', 'manager'], true) ? 'tasks' : 'my_tasks';
             }
             notify_user($rid, $taskId, $msg, $u['id'], $tab);
         }

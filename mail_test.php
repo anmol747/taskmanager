@@ -4,7 +4,7 @@
 // show the full SMTP conversation on screen (not just in error_log) so a
 // mail-delivery problem can be diagnosed without SSH access.
 require_once __DIR__ . '/includes/auth.php';
-require_role(['admin']);
+require_role(['founder', 'hr']);
 
 $result = null;   // true / false / null (not sent yet)
 $debugLog = '';

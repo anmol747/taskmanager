@@ -42,26 +42,47 @@ $nav_badge_counts = get_unread_counts($u['id']);
     </div>
     <div class="sidebar-section-label">Plan</div>
     <a href="/dashboard.php" class="<?= ($active ?? '') === 'dashboard' ? 'active' : '' ?>">Home</a>
+    <?php if (user_can($u, 'assign_task')): ?>
     <a href="/assign_task.php" class="<?= ($active ?? '') === 'assign_task' ? 'active' : '' ?>">Assign Task</a>
+    <?php endif; ?>
     <a href="/my_tasks.php" class="<?= ($active ?? '') === 'my_tasks' ? 'active' : '' ?>">My Tasks<?php if ($nav_badge_counts['my_tasks'] > 0): ?> <span class="nav-badge" id="nav-badge-my_tasks"><?= (int)$nav_badge_counts['my_tasks'] ?></span><?php endif; ?></a>
+    <?php if (user_can($u, 'board')): ?>
     <a href="/board.php" class="<?= ($active ?? '') === 'board' ? 'active' : '' ?>">Board</a>
+    <?php endif; ?>
+    <?php if (user_can($u, 'projects')): ?>
     <a href="/projects.php" class="<?= ($active ?? '') === 'projects' ? 'active' : '' ?>">Projects</a>
-    <?php if (in_array($u['role'], ['admin', 'manager'], true)): ?>
+    <?php endif; ?>
+    <?php if (user_can($u, 'team_tasks')): ?>
     <a href="/tasks.php" class="<?= ($active ?? '') === 'tasks' ? 'active' : '' ?>">Team Tasks<?php if ($nav_badge_counts['tasks'] > 0): ?> <span class="nav-badge" id="nav-badge-tasks"><?= (int)$nav_badge_counts['tasks'] ?></span><?php endif; ?></a>
     <?php endif; ?>
+    <?php if (user_can($u, 'time_tracking')): ?>
     <a href="/time_tracking.php" class="<?= ($active ?? '') === 'time_tracking' ? 'active' : '' ?>">Time Tracking</a>
+    <?php endif; ?>
+    <?php if (user_can($u, 'reports')): ?>
     <a href="/reports.php" class="<?= ($active ?? '') === 'reports' ? 'active' : '' ?>">Reports</a>
+    <?php endif; ?>
+    <?php if (user_can($u, 'notes')): ?>
     <a href="/notes.php" class="<?= ($active ?? '') === 'notes' ? 'active' : '' ?>">Notes</a>
+    <?php endif; ?>
 
     <div class="sidebar-section-label">Attendance</div>
     <a href="/attendance.php" class="<?= ($active ?? '') === 'attendance' ? 'active' : '' ?>">Attendance</a>
     <a href="/leave.php" class="<?= ($active ?? '') === 'leave' ? 'active' : '' ?>">Leave / WFH<?php if ($nav_badge_counts['leave'] > 0): ?> <span class="nav-badge" id="nav-badge-leave"><?= (int)$nav_badge_counts['leave'] ?></span><?php endif; ?></a>
+    <?php if (user_can($u, 'attendance_report')): ?>
     <a href="/attendance_report.php" class="<?= ($active ?? '') === 'attendance_report' ? 'active' : '' ?>">Attendance Report</a>
+    <?php endif; ?>
 
-    <?php if ($u['role'] === 'admin'): ?>
+    <?php if (is_founder_or_hr($u)): ?>
     <div class="sidebar-section-label">Admin</div>
+    <?php if (user_can($u, 'manage_users')): ?>
     <a href="/users.php" class="<?= ($active ?? '') === 'users' ? 'active' : '' ?>">Team Members</a>
+    <?php endif; ?>
+    <?php if (user_can($u, 'manage_departments')): ?>
     <a href="/departments.php" class="<?= ($active ?? '') === 'departments' ? 'active' : '' ?>">Departments</a>
+    <?php endif; ?>
+    <?php if ($u['role'] === 'founder'): ?>
+    <a href="/permissions.php" class="<?= ($active ?? '') === 'permissions' ? 'active' : '' ?>">Permissions</a>
+    <?php endif; ?>
     <?php endif; ?>
 
     <div class="sidebar-section-label">Account</div>

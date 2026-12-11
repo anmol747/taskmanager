@@ -13,7 +13,7 @@ CREATE TABLE users (
   name VARCHAR(150) NOT NULL,
   email VARCHAR(150) NOT NULL UNIQUE,
   password_hash VARCHAR(255) NOT NULL,
-  role ENUM('admin','manager','team','client','guest') NOT NULL DEFAULT 'team',
+  role ENUM('founder','hr','admin','manager','team','client','guest') NOT NULL DEFAULT 'team',
   designation VARCHAR(100) DEFAULT NULL,
   department_id INT DEFAULT NULL,
   reports_to INT DEFAULT NULL,
@@ -112,7 +112,7 @@ INSERT INTO departments (name) VALUES ('SEO'), ('Development'), ('Design'), ('Ad
 -- Seed: one admin user. Change this password after first login.
 -- Password below is: ChangeMe123!
 INSERT INTO users (name, email, password_hash, role, designation) VALUES
-('Sanjay Ananda', 'admin@oddtusk.com', '$2y$10$a8Uwh8BhbsxCEKCi/T4dROq9Ai5SIgjE4CEXPrxW.KiR22MWNHFbW', 'admin', 'Founder & CEO');
+('Sanjay Ananda', 'admin@oddtusk.com', '$2y$10$a8Uwh8BhbsxCEKCi/T4dROq9Ai5SIgjE4CEXPrxW.KiR22MWNHFbW', 'founder', 'Founder & CEO');
 
 -- Attendance (clock in/out) — one row per user per day.
 CREATE TABLE attendance (

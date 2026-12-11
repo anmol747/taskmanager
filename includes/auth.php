@@ -4,6 +4,12 @@ require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/mailer.php';
 require_once __DIR__ . '/push.php';
 
+// One-time, self-healing: splits the old combined 'admin' role into
+// 'founder' and 'hr' so they can be given different access. Cheap no-op
+// once it's done (see the function for details).
+ensure_founder_hr_role_split();
+ensure_role_permissions_table();
+
 // Self-healing: create the notifications table the first time it's needed,
 // so this feature doesn't require a manual schema.sql re-import on the live DB.
 // Also self-heals an older install (from the previous toast-popup version)
@@ -156,16 +162,8 @@ function leave_request_recipients($pdo, $applicantId) {
         }
     };
 
-    $admins = $pdo->query("SELECT id, name, email, designation FROM users WHERE role = 'admin' AND active = 1")->fetchAll();
-    $hrAdmins = [];
-    $founderAdmins = [];
-    foreach ($admins as $a) {
-        if (stripos((string)$a['designation'], 'hr') === 0) {
-            $hrAdmins[] = $a;
-        } else {
-            $founderAdmins[] = $a;
-        }
-    }
+    $hrAdmins = $pdo->query("SELECT id, name, email FROM users WHERE role = 'hr' AND active = 1")->fetchAll();
+    $founderAdmins = $pdo->query("SELECT id, name, email FROM users WHERE role = 'founder' AND active = 1")->fetchAll();
 
     if ($applicant['role'] === 'team') {
         if ($applicant['reports_to']) {
@@ -178,17 +176,8 @@ function leave_request_recipients($pdo, $applicantId) {
     } elseif ($applicant['role'] === 'manager') {
         foreach ($hrAdmins as $a) { $addUser($a); }
         foreach ($founderAdmins as $a) { $addUser($a); }
-    } elseif ($applicant['role'] === 'admin') {
-        $applicantIsHr = false;
-        foreach ($admins as $a) {
-            if ((int)$a['id'] === (int)$applicantId) {
-                $applicantIsHr = stripos((string)$a['designation'], 'hr') === 0;
-                break;
-            }
-        }
-        if ($applicantIsHr) {
-            foreach ($founderAdmins as $a) { $addUser($a); }
-        }
+    } elseif ($applicant['role'] === 'hr') {
+        foreach ($founderAdmins as $a) { $addUser($a); }
         // Founder applying: nobody above them - no recipients.
     }
 
@@ -228,14 +217,11 @@ function notify_leave_request($applicantId, $applicantName, $type, $startDate, $
     }
 }
 
-// Display label for a stored role + designation - same rule users.php's
-// own role_label() uses (kept separately there to avoid a name clash):
-// admin shows as Founder unless the designation says Hr/HR, manager shows
-// as Team Lead, team/executive shows as Executive.
+// Display label for a stored role (same rule users.php's own role_label()
+// uses, kept separately there to avoid a name clash).
 function user_role_label($role, $designation = '') {
-    if ($role === 'admin') {
-        return (stripos((string)$designation, 'hr') === 0) ? 'Hr' : 'Founder';
-    }
+    if ($role === 'founder') return 'Founder';
+    if ($role === 'hr') return 'Hr';
     if ($role === 'manager') return 'Team Lead';
     if ($role === 'team' || $role === 'executive') return 'Executive';
     return ucfirst((string) $role);
@@ -363,7 +349,108 @@ function is_lead($user) {
 }
 
 function is_founder_or_hr($user) {
-    return $user['role'] === 'admin';
+    return in_array($user['role'], ['founder', 'hr'], true);
+}
+
+// Self-healing one-time migration: the old combined 'admin' role is split
+// into 'founder' and 'hr' (Hr decided by the designation starting "Hr"/"HR" -
+// same rule role_label()/user_role_label() already used to DISPLAY the two
+// apart) so the Permissions page can give them different access. Cheap to
+// call every request - the COUNT returns 0 and it no-ops once migrated.
+function ensure_founder_hr_role_split() {
+    global $pdo;
+    $stillAdmin = (int) $pdo->query("SELECT COUNT(*) FROM users WHERE role = 'admin'")->fetchColumn();
+    if (!$stillAdmin) {
+        return;
+    }
+    try {
+        $pdo->exec("ALTER TABLE users MODIFY COLUMN role ENUM('founder','hr','admin','manager','team','client','guest') NOT NULL DEFAULT 'team'");
+    } catch (PDOException $e) {
+        // Enum already widened (or a real failure) - either way, try the data move below.
+    }
+    $pdo->exec("UPDATE users SET role = IF(LOWER(LEFT(COALESCE(designation,''),2)) = 'hr', 'hr', 'founder') WHERE role = 'admin'");
+}
+
+// Self-healing: role_permissions holds, per role (hr/manager/team) and per
+// permission key, whether that role can access a page/feature. Founder is
+// never stored here and always has full access - only Hr/Team
+// Lead/Executive can be restricted, and only the Founder's Permissions page
+// edits this table. Seeds defaults that match the app's original
+// behavior exactly, so adding this feature changes nothing until the
+// Founder actually unchecks something.
+function ensure_role_permissions_table() {
+    global $pdo;
+    $pdo->exec("CREATE TABLE IF NOT EXISTS role_permissions (
+        role VARCHAR(20) NOT NULL,
+        perm_key VARCHAR(50) NOT NULL,
+        allowed TINYINT(1) NOT NULL DEFAULT 1,
+        PRIMARY KEY (role, perm_key)
+    )");
+    $already = (int) $pdo->query('SELECT COUNT(*) FROM role_permissions')->fetchColumn();
+    if ($already) {
+        return;
+    }
+    // [role, perm_key, allowed] - matches what each role could already do
+    // before this feature existed.
+    $defaults = [
+        ['hr', 'assign_task', 1], ['manager', 'assign_task', 1], ['team', 'assign_task', 1],
+        ['hr', 'board', 1],       ['manager', 'board', 1],       ['team', 'board', 1],
+        ['hr', 'projects', 1],    ['manager', 'projects', 1],    ['team', 'projects', 0],
+        ['hr', 'team_tasks', 1],  ['manager', 'team_tasks', 1],  ['team', 'team_tasks', 0],
+        ['hr', 'time_tracking', 1], ['manager', 'time_tracking', 1], ['team', 'time_tracking', 1],
+        ['hr', 'reports', 1],     ['manager', 'reports', 1],     ['team', 'reports', 1],
+        ['hr', 'notes', 1],       ['manager', 'notes', 1],       ['team', 'notes', 1],
+        ['hr', 'attendance_report', 1], ['manager', 'attendance_report', 1], ['team', 'attendance_report', 1],
+        ['hr', 'manage_users', 1], ['manager', 'manage_users', 0], ['team', 'manage_users', 0],
+        ['hr', 'manage_departments', 1], ['manager', 'manage_departments', 0], ['team', 'manage_departments', 0],
+    ];
+    $stmt = $pdo->prepare('INSERT INTO role_permissions (role, perm_key, allowed) VALUES (?,?,?)');
+    foreach ($defaults as $d) {
+        $stmt->execute($d);
+    }
+}
+
+// The canonical list of controllable permissions: perm_key => display label.
+// Shown as the rows of the Founder-only Permissions page.
+function permission_catalog() {
+    return [
+        'assign_task' => 'Assign Task',
+        'board' => 'Board',
+        'projects' => 'Projects',
+        'team_tasks' => 'Team Tasks',
+        'time_tracking' => 'Time Tracking',
+        'reports' => 'Reports',
+        'notes' => 'Notes',
+        'attendance_report' => 'Attendance Report',
+        'manage_users' => 'Team Members (add/edit/delete)',
+        'manage_departments' => 'Departments',
+    ];
+}
+
+// Whether $user can access $permKey. Founder always can (not stored/
+// restrictable). Hr/Team Lead/Executive are looked up in role_permissions;
+// missing row defaults to allowed (fails open rather than silently locking
+// out a key that hasn't been seeded yet).
+function user_can($user, $permKey) {
+    global $pdo;
+    if (($user['role'] ?? '') === 'founder') {
+        return true;
+    }
+    ensure_role_permissions_table();
+    $stmt = $pdo->prepare('SELECT allowed FROM role_permissions WHERE role = ? AND perm_key = ?');
+    $stmt->execute([$user['role'] ?? '', $permKey]);
+    $val = $stmt->fetchColumn();
+    return $val === false ? true : (bool) $val;
+}
+
+// Like require_role(), but checks the Founder-controlled permission table
+// instead of a fixed role list. Founder always passes.
+function require_permission($permKey) {
+    require_login();
+    if (!user_can(current_user(), $permKey)) {
+        http_response_code(403);
+        die('You do not have access to this page.');
+    }
 }
 
 // Keeps only a small set of formatting tags from the description rich-text editor

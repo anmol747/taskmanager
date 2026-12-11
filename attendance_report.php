@@ -1,6 +1,8 @@
 <?php
 $page_title = 'Attendance Report';
 $active = 'attendance_report';
+require_once __DIR__ . '/includes/auth.php';
+require_permission('attendance_report');
 require_once __DIR__ . '/includes/layout_top.php';
 
 $u = current_user();

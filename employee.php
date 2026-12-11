@@ -23,7 +23,7 @@ if ($empId) {
   <?php
   // Reports-to chain (only shown to admin/manager viewers).
   $reportsToChain = [];
-  if (in_array($u['role'], ['admin', 'manager'], true) && $employee['reports_to']) {
+  if (in_array($u['role'], ['founder', 'hr', 'manager'], true) && $employee['reports_to']) {
       $chainIds = [];
       $nextId = $employee['reports_to'];
       $guard = 0;

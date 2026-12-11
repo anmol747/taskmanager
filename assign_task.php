@@ -4,7 +4,7 @@ $active = 'assign_task';
 // Auth + POST handling run before layout_top.php (which echoes the page
 // shell) so any header('Location: ...') redirect below can still be sent.
 require_once __DIR__ . '/includes/auth.php';
-require_login();
+require_permission('assign_task');
 
 $u = current_user();
 

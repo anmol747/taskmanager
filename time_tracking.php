@@ -4,7 +4,7 @@ $active = 'time_tracking';
 // Auth + POST handling run before layout_top.php (which echoes the page
 // shell) so any header('Location: ...') redirect below can still be sent.
 require_once __DIR__ . '/includes/auth.php';
-require_login();
+require_permission('time_tracking');
 
 $u = current_user();
 ensure_time_entries_table();

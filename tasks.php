@@ -5,7 +5,7 @@ $active = 'tasks';
 // shell) so any header('Location: ...') redirect below can still be sent.
 require_once __DIR__ . '/includes/auth.php';
 require_login();
-require_role(['admin', 'manager']);
+require_permission('team_tasks');
 
 $u = current_user();
 $isAdmin = is_founder_or_hr($u);
