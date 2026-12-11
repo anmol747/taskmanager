@@ -9,6 +9,14 @@ $u = current_user();
 $error = '';
 $success = '';
 
+// Where to send the user back to after saving - set by the popup (so
+// clicking your name/avatar edits in place instead of navigating away).
+// Only ever a same-site path, never an external URL.
+$returnTo = $_POST['return_to'] ?? '';
+if (!preg_match('#^/[A-Za-z0-9_\-./]*$#', $returnTo)) {
+    $returnTo = '/dashboard.php';
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $name = trim($_POST['name'] ?? '');
     if ($name === '') {
@@ -31,6 +39,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             unset($freshUser['password_hash']);
             $_SESSION['user'] = $freshUser;
             $u = $freshUser;
+        }
+        if (!$error) {
+            $sep = strpos($returnTo, '?') !== false ? '&' : '?';
+            header('Location: ' . $returnTo . $sep . 'profile_saved=1');
+            exit;
         }
     }
 }

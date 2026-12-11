@@ -111,7 +111,7 @@ $nav_badge_counts = get_unread_counts($u['id']);
           </span>
         </label>
         <div id="push-toast" class="push-toast" style="display:none;"></div>
-        <a href="/profile.php" class="user-chip" style="text-decoration:none;color:inherit;">
+        <a href="/profile.php" id="profileChipTrigger" class="user-chip" style="text-decoration:none;color:inherit;cursor:pointer;">
           <?= user_avatar_html($u, 36) ?>
           <div class="user-info">
             <span class="user-name"><?= h($u['name']) ?></span>
@@ -121,6 +121,50 @@ $nav_badge_counts = get_unread_counts($u['id']);
         <a href="/logout.php" class="btn-logout">Log out</a>
       </div>
     </div>
+
+    <div id="profileOverlay" class="edit-user-overlay">
+      <div class="edit-user-modal">
+        <h3 style="margin-top:0;">My Profile</h3>
+        <div style="display:flex;align-items:center;gap:16px;margin-bottom:10px;">
+          <?= user_avatar_html($u, 60) ?>
+          <div style="color:#999;font-size:12px;">JPG, PNG, GIF or WEBP, up to 3 MB.</div>
+        </div>
+        <form method="post" action="/profile.php" enctype="multipart/form-data">
+          <input type="hidden" name="return_to" id="profile_return_to">
+          <label>Name</label>
+          <input type="text" name="name" value="<?= h($u['name']) ?>" required>
+          <label>Profile Picture</label>
+          <input type="file" name="avatar" accept=".jpg,.jpeg,.png,.gif,.webp">
+          <div style="display:flex;gap:10px;margin-top:14px;">
+            <button class="btn" type="submit">Save Changes</button>
+            <button type="button" class="btn-cancel-edit">Cancel</button>
+          </div>
+        </form>
+      </div>
+    </div>
+    <script>
+    (function () {
+      var trigger = document.getElementById('profileChipTrigger');
+      var overlay = document.getElementById('profileOverlay');
+      var returnTo = document.getElementById('profile_return_to');
+      if (trigger && overlay) {
+        trigger.addEventListener('click', function (e) {
+          e.preventDefault();
+          returnTo.value = window.location.pathname + window.location.search;
+          overlay.classList.add('open');
+        });
+        overlay.querySelector('.btn-cancel-edit').addEventListener('click', function () {
+          overlay.classList.remove('open');
+        });
+        overlay.addEventListener('click', function (e) {
+          if (e.target === overlay) overlay.classList.remove('open');
+        });
+        document.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape') overlay.classList.remove('open');
+        });
+      }
+    })();
+    </script>
     <script>
     (function () {
       var input = document.getElementById('global-search-input');
