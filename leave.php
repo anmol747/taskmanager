@@ -258,25 +258,27 @@ if ($isAdmin) {
         <td><?= h(date('d M Y', strtotime($r['end_date']))) ?></td>
         <td><?= h($r['reason'] ?: '—') ?></td>
         <td>
-          <form method="post" style="display:inline">
-            <input type="hidden" name="request_id" value="<?= (int)$r['id'] ?>">
-            <input type="hidden" name="decision" value="approved">
-            <input type="hidden" name="decide_request" value="1">
-            <button class="btn" type="submit">Approve</button>
-          </form>
-          <form method="post" style="display:inline">
-            <input type="hidden" name="request_id" value="<?= (int)$r['id'] ?>">
-            <input type="hidden" name="decision" value="declined">
-            <input type="hidden" name="decide_request" value="1">
-            <button class="btn leave-decline-btn" type="submit">Decline</button>
-          </form>
-          <?php if ($isAdmin): ?>
-          <form method="post" style="display:inline" onsubmit="return confirm('Permanently delete this request? This cannot be undone.');">
-            <input type="hidden" name="delete_request_id" value="<?= (int)$r['id'] ?>">
-            <input type="hidden" name="delete_request" value="1">
-            <button class="btn leave-decline-btn" type="submit" style="padding:4px 8px;font-size:12px;">Delete</button>
-          </form>
-          <?php endif; ?>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+            <form method="post" style="display:inline">
+              <input type="hidden" name="request_id" value="<?= (int)$r['id'] ?>">
+              <input type="hidden" name="decision" value="approved">
+              <input type="hidden" name="decide_request" value="1">
+              <button class="btn" type="submit" style="padding:6px 12px;font-size:13px;">Approve</button>
+            </form>
+            <form method="post" style="display:inline">
+              <input type="hidden" name="request_id" value="<?= (int)$r['id'] ?>">
+              <input type="hidden" name="decision" value="declined">
+              <input type="hidden" name="decide_request" value="1">
+              <button class="btn leave-decline-btn" type="submit" style="padding:6px 12px;font-size:13px;">Decline</button>
+            </form>
+            <?php if ($isAdmin): ?>
+            <form method="post" style="display:inline" onsubmit="return confirm('Permanently delete this request? This cannot be undone.');">
+              <input type="hidden" name="delete_request_id" value="<?= (int)$r['id'] ?>">
+              <input type="hidden" name="delete_request" value="1">
+              <button class="btn leave-decline-btn" type="submit" style="padding:6px 12px;font-size:13px;background:#8a2c2c;border-color:#8a2c2c;">Delete</button>
+            </form>
+            <?php endif; ?>
+          </div>
         </td>
       </tr>
     <?php endforeach; ?>
