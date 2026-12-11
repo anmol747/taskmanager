@@ -5,7 +5,23 @@ require_permission('manage_departments');
 $error = '';
 $success = '';
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['edit_id'])) {
+    $editId = (int) $_POST['edit_id'];
+    $name = trim($_POST['name'] ?? '');
+    if ($name === '') {
+        $error = 'Department name is required.';
+    } else {
+        $check = $pdo->prepare('SELECT id FROM departments WHERE name = ? AND id != ?');
+        $check->execute([$name, $editId]);
+        if ($check->fetch()) {
+            $error = 'That department already exists.';
+        } else {
+            $stmt = $pdo->prepare('UPDATE departments SET name = ? WHERE id = ?');
+            $stmt->execute([$name, $editId]);
+            $success = "Department renamed to \"$name\".";
+        }
+    }
+} elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $name = trim($_POST['name'] ?? '');
     if ($name === '') {
         $error = 'Department name is required.';
@@ -70,7 +86,13 @@ require __DIR__ . '/includes/layout_top.php';
     <tr><th>Name</th><th>Team Members</th><th>Created</th><th></th></tr>
     <?php foreach ($departments as $d): ?>
     <tr>
-      <td><?= h($d['name']) ?></td>
+      <td>
+        <form method="post" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+          <input type="hidden" name="edit_id" value="<?= (int)$d['id'] ?>">
+          <input type="text" name="name" value="<?= h($d['name']) ?>" required style="padding:6px 8px;">
+          <button class="btn" type="submit" style="padding:6px 12px;font-size:13px;">Save</button>
+        </form>
+      </td>
       <td><?= (int) $d['member_count'] ?></td>
       <td><?= h(date('d M Y', strtotime($d['created_at']))) ?></td>
       <td>
