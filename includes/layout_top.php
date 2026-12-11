@@ -73,7 +73,7 @@ $nav_badge_counts = get_unread_counts($u['id']);
     <?php endif; ?>
 
     <?php if (is_founder_or_hr($u)): ?>
-    <div class="sidebar-section-label">Admin</div>
+    <div class="sidebar-section-label">Admin Panel</div>
     <?php if (user_can($u, 'manage_users')): ?>
     <a href="/users.php" class="<?= ($active ?? '') === 'users' ? 'active' : '' ?>">Team Members</a>
     <?php endif; ?>
@@ -81,7 +81,7 @@ $nav_badge_counts = get_unread_counts($u['id']);
     <a href="/departments.php" class="<?= ($active ?? '') === 'departments' ? 'active' : '' ?>">Departments</a>
     <?php endif; ?>
     <?php if ($u['role'] === 'founder'): ?>
-    <a href="/permissions.php" class="<?= ($active ?? '') === 'permissions' ? 'active' : '' ?>">Admin Panel</a>
+    <a href="/permissions.php" class="<?= ($active ?? '') === 'permissions' ? 'active' : '' ?>">Permissions</a>
     <?php endif; ?>
     <?php endif; ?>
 
