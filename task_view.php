@@ -34,11 +34,11 @@ $canAct = $isAdmin
     || (is_lead($u) && $task['assignee_dept'] !== null && (int)$task['assignee_dept'] === (int)$u['department_id']);
 
 // Editing the task itself (title, description, assignee, priority, due
-// date) is for whoever assigned it, Founder/Hr, or the Team Lead of the
-// assignee's department - not just anyone who happens to be assigned to it.
+// date, and deleting it) is only for whoever assigned it, or Admin/Hr -
+// never just because someone is assigned to it, and not a Team Lead either
+// unless they created the task themselves.
 $canEdit = $isAdmin
-    || (int)$task['created_by'] === (int)$u['id']
-    || (is_lead($u) && $task['assignee_dept'] !== null && (int)$task['assignee_dept'] === (int)$u['department_id']);
+    || (int)$task['created_by'] === (int)$u['id'];
 
 if ($canEdit) {
     $editAssignable = $pdo->query('
