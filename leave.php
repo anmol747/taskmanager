@@ -134,7 +134,7 @@ if ($isAdmin || $isLead) {
         $sql .= ' AND req_user.reports_to = ?';
         $params[] = $u['id'];
     }
-    $sql .= ' ORDER BY lr.created_at ASC';
+    $sql .= ' ORDER BY lr.created_at DESC';
     $approvalsStmt = $pdo->prepare($sql);
     $approvalsStmt->execute($params);
     $pendingApprovals = $approvalsStmt->fetchAll();
