@@ -596,6 +596,13 @@ function ensure_task_time_columns() {
         $pdo->exec("ALTER TABLE tasks ADD COLUMN overdue_seconds INT NOT NULL DEFAULT 0");
     } catch (PDOException $e) {
     }
+    // Backfill: a task that was already "Processing" before this feature
+    // existed never got its clock started (apply_task_status_timer() only
+    // fires on a status change), so it would otherwise sit at 0 worked/
+    // overdue seconds forever. Start its clock now - from this point on its
+    // overdue time (if it's already past due) will show up correctly.
+    $pdo->exec("UPDATE tasks SET processing_since = NOW()
+        WHERE status IN ('in_progress', 'changes_requested') AND processing_since IS NULL");
 }
 
 // Call this right after any UPDATE tasks SET status = ?. Starts the task's
