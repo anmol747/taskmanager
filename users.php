@@ -8,7 +8,7 @@ $success = '';
 // Display label for a stored role: founder/hr shown as-is, manager shows as
 // Team Lead, team shows as Executive.
 function role_label($role, $designation = '') {
-    if ($role === 'founder') return 'Founder';
+    if ($role === 'founder') return 'Admin';
     if ($role === 'hr') return 'Hr';
     if ($role === 'manager') return 'Team Lead';
     if ($role === 'team') return 'Executive';
@@ -77,7 +77,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_user'])) {
             $hash = password_hash($password, PASSWORD_DEFAULT);
             $stmt = $pdo->prepare('INSERT INTO users (name, email, password_hash, role, designation, department_id, reports_to, date_of_joining, active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)');
             $stmt->execute([$name, $email, $hash, $role, $designation ?: null, $department_id, $reports_to, $date_of_joining]);
-            $roleLabels = ['founder' => 'Founder', 'hr' => 'Hr', 'team_lead' => 'Team Lead', 'executive' => 'Executive'];
+            $roleLabels = ['founder' => 'Admin', 'hr' => 'Hr', 'team_lead' => 'Team Lead', 'executive' => 'Executive'];
             $success = "User \"$name\" added as " . ($roleLabels[$roleChoice] ?? ucfirst($role)) . ".";
         }
     }
@@ -233,7 +233,7 @@ require __DIR__ . '/includes/layout_top.php';
       <div>
         <label>Role (controls access)</label>
         <select name="role" id="role_select">
-          <option value="founder">Founder</option>
+          <option value="founder">Admin</option>
           <option value="hr">Hr</option>
           <option value="team_lead">Team Lead</option>
           <option value="executive" selected>Executive</option>
@@ -398,7 +398,7 @@ require __DIR__ . '/includes/layout_top.php';
       <input type="email" name="edit_email" id="edit_modal_email" required>
       <label>Role (controls access)</label>
       <select name="edit_role" id="edit_modal_role">
-        <option value="founder">Founder</option>
+        <option value="founder">Admin</option>
         <option value="hr">Hr</option>
         <option value="team_lead">Team Lead</option>
         <option value="executive">Executive</option>

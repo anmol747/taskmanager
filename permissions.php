@@ -12,7 +12,7 @@ if ($u['role'] !== 'founder') {
 ensure_role_permissions_table();
 
 $success = '';
-$roles = ['founder' => 'Founder', 'hr' => 'Hr', 'manager' => 'Team Lead', 'team' => 'Executive'];
+$roles = ['founder' => 'Admin', 'hr' => 'Hr', 'manager' => 'Team Lead', 'team' => 'Executive'];
 $catalog = permission_catalog();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_permissions'])) {

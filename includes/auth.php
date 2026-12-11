@@ -220,7 +220,7 @@ function notify_leave_request($applicantId, $applicantName, $type, $startDate, $
 // Display label for a stored role (same rule users.php's own role_label()
 // uses, kept separately there to avoid a name clash).
 function user_role_label($role, $designation = '') {
-    if ($role === 'founder') return 'Founder';
+    if ($role === 'founder') return 'Admin';
     if ($role === 'hr') return 'Hr';
     if ($role === 'manager') return 'Team Lead';
     if ($role === 'team' || $role === 'executive') return 'Executive';
