@@ -78,6 +78,61 @@ foreach ($todayStmt->fetchAll() as $s) {
     $punchedSecondsToday += max(0, $end - strtotime($s['clock_in']));
 }
 
+// Day-by-day / month report: open to everyone, same pattern as the
+// Attendance Calendar - pick any teammate (defaulting to yourself) and
+// browse any month, backed by the task_time_log ledger that
+// log_task_time_by_day() writes to whenever a task leaves "Processing".
+ensure_task_time_log_table();
+
+$viewableUsers = $pdo->query('SELECT id, name FROM users WHERE active = 1 ORDER BY name')->fetchAll();
+$viewableUserIds = array_column($viewableUsers, 'id');
+$viewUserId = isset($_GET['view_user']) ? (int) $_GET['view_user'] : $u['id'];
+if (!in_array($viewUserId, $viewableUserIds, true)) {
+    $viewUserId = $viewableUserIds[0] ?? $u['id'];
+}
+$viewUserName = null;
+foreach ($viewableUsers as $vUser) {
+    if ((int) $vUser['id'] === (int) $viewUserId) { $viewUserName = $vUser['name']; break; }
+}
+
+$monthParam = $_GET['month'] ?? date('Y-m');
+if (!preg_match('/^\d{4}-\d{2}$/', $monthParam)) {
+    $monthParam = date('Y-m');
+}
+$reportYear = (int) substr($monthParam, 0, 4);
+$reportMonth = (int) substr($monthParam, 5, 2);
+$daysInReportMonth = (int) date('t', mktime(0, 0, 0, $reportMonth, 1, $reportYear));
+$reportMonthStart = sprintf('%04d-%02d-01', $reportYear, $reportMonth);
+$reportMonthEnd = sprintf('%04d-%02d-%02d', $reportYear, $reportMonth, $daysInReportMonth);
+$prevMonthParam = date('Y-m', strtotime($reportMonthStart . ' -1 month'));
+$nextMonthParam = date('Y-m', strtotime($reportMonthStart . ' +1 month'));
+
+$dailyStmt = $pdo->prepare('SELECT log_date, SUM(worked_seconds) AS worked_seconds, SUM(overdue_seconds) AS overdue_seconds
+    FROM task_time_log WHERE user_id = ? AND log_date BETWEEN ? AND ? GROUP BY log_date ORDER BY log_date');
+$dailyStmt->execute([$viewUserId, $reportMonthStart, $reportMonthEnd]);
+$dailyByDate = [];
+foreach ($dailyStmt->fetchAll() as $d) {
+    $dailyByDate[$d['log_date']] = ['worked_seconds' => (int) $d['worked_seconds'], 'overdue_seconds' => (int) $d['overdue_seconds']];
+}
+
+// Fold in whatever's still mid-flight (a task the viewed user hasn't moved
+// off "Processing" yet) onto today, so today's row isn't stuck at zero
+// until the next status change banks it.
+if ($reportMonthStart <= date('Y-m-d') && date('Y-m-d') <= $reportMonthEnd) {
+    $liveStmt = $pdo->prepare('SELECT due_date, processing_since FROM tasks WHERE assignee_id = ? AND processing_since IS NOT NULL');
+    $liveStmt->execute([$viewUserId]);
+    foreach ($liveStmt->fetchAll() as $lt) {
+        list($lw, $lo) = tt_live_split($lt, $now);
+        $today = date('Y-m-d');
+        if (!isset($dailyByDate[$today])) $dailyByDate[$today] = ['worked_seconds' => 0, 'overdue_seconds' => 0];
+        $dailyByDate[$today]['worked_seconds'] += $lw;
+        $dailyByDate[$today]['overdue_seconds'] += $lo;
+    }
+}
+ksort($dailyByDate);
+$monthWorkedTotal = array_sum(array_column($dailyByDate, 'worked_seconds'));
+$monthOverdueTotal = array_sum(array_column($dailyByDate, 'overdue_seconds'));
+
 // Team summary for Founder/Hr/Team Lead: per-user worked vs overdue totals.
 $teamRows = [];
 if ($isAdmin || $isLead) {
@@ -138,6 +193,44 @@ if ($isAdmin || $isLead) {
           <td style="<?= $overdue > 0 ? 'color:#C9473F;font-weight:bold;' : '' ?>"><?= h(tt_format_hours($overdue)) ?></td>
         </tr>
       <?php endforeach; ?>
+    </table>
+  <?php endif; ?>
+</div>
+
+<div class="card">
+  <h3 style="margin:0 0 4px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+    <span>Time by Date<?= $viewUserId !== (int) $u['id'] ? ' - ' . h($viewUserName) : '' ?></span>
+    <form method="get" style="margin:0;display:flex;gap:8px;align-items:center;">
+      <select name="view_user" onchange="this.form.submit()" style="width:auto;font-size:13px;">
+        <?php foreach ($viewableUsers as $vUser): ?>
+          <option value="<?= (int) $vUser['id'] ?>" <?= (int) $vUser['id'] === (int) $viewUserId ? 'selected' : '' ?>><?= (int) $vUser['id'] === (int) $u['id'] ? 'Me' : h($vUser['name']) ?></option>
+        <?php endforeach; ?>
+      </select>
+      <input type="hidden" name="month" value="<?= h($monthParam) ?>">
+    </form>
+  </h3>
+  <p style="margin:0 0 10px;">
+    <a href="?month=<?= h($prevMonthParam) ?>&view_user=<?= (int) $viewUserId ?>">&laquo; Prev</a>
+    &nbsp;<strong><?= h(date('F Y', strtotime($reportMonthStart))) ?></strong>&nbsp;
+    <a href="?month=<?= h($nextMonthParam) ?>&view_user=<?= (int) $viewUserId ?>">Next &raquo;</a>
+  </p>
+  <?php if (!$dailyByDate): ?>
+    <p>No time tracked for this month.</p>
+  <?php else: ?>
+    <table>
+      <tr><th>Date</th><th>Working</th><th>Overdue</th></tr>
+      <?php foreach ($dailyByDate as $date => $d): ?>
+        <tr>
+          <td><?= h(date('d M Y (D)', strtotime($date))) ?></td>
+          <td><?= h(tt_format_hours($d['worked_seconds'])) ?></td>
+          <td style="<?= $d['overdue_seconds'] > 0 ? 'color:#C9473F;font-weight:bold;' : '' ?>"><?= h(tt_format_hours($d['overdue_seconds'])) ?></td>
+        </tr>
+      <?php endforeach; ?>
+      <tr class="reports-table-totals">
+        <td>Month total</td>
+        <td><?= h(tt_format_hours($monthWorkedTotal)) ?></td>
+        <td><?= h(tt_format_hours($monthOverdueTotal)) ?></td>
+      </tr>
     </table>
   <?php endif; ?>
 </div>

@@ -605,11 +605,63 @@ function ensure_task_time_columns() {
         WHERE status IN ('in_progress', 'changes_requested') AND processing_since IS NULL");
 }
 
+// Self-healing: a day-by-day ledger of tracked time, so anyone can look up
+// "how many working hours / overdue hours on this date" or "in this month" -
+// not just the lifetime total sitting on the tasks row.
+function ensure_task_time_log_table() {
+    global $pdo;
+    $pdo->exec("CREATE TABLE IF NOT EXISTS task_time_log (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        task_id INT NOT NULL,
+        user_id INT NOT NULL,
+        log_date DATE NOT NULL,
+        worked_seconds INT NOT NULL DEFAULT 0,
+        overdue_seconds INT NOT NULL DEFAULT 0,
+        UNIQUE KEY uniq_task_user_date (task_id, user_id, log_date)
+    )");
+}
+
+// Splits the interval [$start, $end) (unix timestamps) into one chunk per
+// calendar day, splits each day's chunk into worked vs overdue seconds at
+// $due (same rule as the lifetime split: before due = worked, after =
+// overdue), and adds each day's portion onto task_time_log - so a task left
+// "Processing" across midnight (or across its due date) banks correctly
+// under every day and bucket it actually spans.
+function log_task_time_by_day($taskId, $userId, $start, $end, $due) {
+    global $pdo;
+    ensure_task_time_log_table();
+    if ($end <= $start) return;
+    $stmt = $pdo->prepare('INSERT INTO task_time_log (task_id, user_id, log_date, worked_seconds, overdue_seconds) VALUES (?,?,?,?,?)
+        ON DUPLICATE KEY UPDATE worked_seconds = worked_seconds + VALUES(worked_seconds), overdue_seconds = overdue_seconds + VALUES(overdue_seconds)');
+
+    $cursor = $start;
+    while ($cursor < $end) {
+        $dayEnd = strtotime('+1 day', strtotime(date('Y-m-d 00:00:00', $cursor)));
+        $chunkEnd = min($end, $dayEnd);
+        $worked = 0;
+        $overdue = 0;
+        if ($due === null || $due >= $chunkEnd) {
+            $worked = $chunkEnd - $cursor;
+        } elseif ($due <= $cursor) {
+            $overdue = $chunkEnd - $cursor;
+        } else {
+            $worked = $due - $cursor;
+            $overdue = $chunkEnd - $due;
+        }
+        if ($worked > 0 || $overdue > 0) {
+            $stmt->execute([$taskId, $userId, date('Y-m-d', $cursor), $worked, $overdue]);
+        }
+        $cursor = $chunkEnd;
+    }
+}
+
 // Call this right after any UPDATE tasks SET status = ?. Starts the task's
 // processing clock when it enters a "Processing" status, and when it
-// leaves one, banks the elapsed time - split at the task's due_date, so
-// time spent before the deadline counts as worked_seconds and time spent
-// after it counts as overdue_seconds.
+// leaves one - whether because it moved on, or someone switched to working
+// a different task instead - banks the elapsed time, split at the task's
+// due_date so time spent before the deadline counts as worked_seconds and
+// time spent after it counts as overdue_seconds (both the lifetime total on
+// the task, and the day-by-day log used for date/month reports).
 function apply_task_status_timer($taskId, $oldStatus, $newStatus) {
     global $pdo;
     ensure_task_time_columns();
@@ -623,7 +675,7 @@ function apply_task_status_timer($taskId, $oldStatus, $newStatus) {
         return;
     }
     // Leaving a processing status - bank the elapsed time.
-    $stmt = $pdo->prepare('SELECT processing_since, due_date FROM tasks WHERE id = ?');
+    $stmt = $pdo->prepare('SELECT processing_since, due_date, assignee_id FROM tasks WHERE id = ?');
     $stmt->execute([$taskId]);
     $row = $stmt->fetch();
     if (!$row || !$row['processing_since']) {
@@ -644,6 +696,9 @@ function apply_task_status_timer($taskId, $oldStatus, $newStatus) {
     }
     $pdo->prepare('UPDATE tasks SET processing_since = NULL, worked_seconds = worked_seconds + ?, overdue_seconds = overdue_seconds + ? WHERE id = ?')
         ->execute([$worked, $overdue, $taskId]);
+    if ($row['assignee_id']) {
+        log_task_time_by_day($taskId, (int) $row['assignee_id'], $start, $now, $due);
+    }
 }
 
 // Self-healing: create the attendance table the first time it's needed,
