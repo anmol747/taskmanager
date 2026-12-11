@@ -66,10 +66,10 @@ if ($empId) {
 
   <div class="icon-stat-row" style="margin-bottom:16px;">
     <div class="user-chip">
-      <span class="user-avatar" style="width:52px;height:52px;font-size:20px;"><?= h(strtoupper(substr($employee['name'], 0, 1))) ?></span>
+      <?= user_avatar_html($employee, 52) ?>
       <div class="user-info">
         <span class="user-name" style="font-size:18px;"><?= h($employee['name']) ?></span>
-        <span class="user-role"><?= h($employee['designation'] ?: ucfirst($employee['role'])) ?></span>
+        <span class="user-role"><?= h($employee['designation'] ?: user_role_label($employee['role'])) ?></span>
       </div>
     </div>
   </div>

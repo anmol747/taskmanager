@@ -111,13 +111,13 @@ $nav_badge_counts = get_unread_counts($u['id']);
           </span>
         </label>
         <div id="push-toast" class="push-toast" style="display:none;"></div>
-        <div class="user-chip">
-          <span class="user-avatar"><?= h(strtoupper(substr($u['name'], 0, 1))) ?></span>
+        <a href="/profile.php" class="user-chip" style="text-decoration:none;color:inherit;">
+          <?= user_avatar_html($u, 36) ?>
           <div class="user-info">
             <span class="user-name"><?= h($u['name']) ?></span>
             <span class="user-role"><?= h($u['designation'] ?: user_role_label($u['role'])) ?></span>
           </div>
-        </div>
+        </a>
         <a href="/logout.php" class="btn-logout">Log out</a>
       </div>
     </div>

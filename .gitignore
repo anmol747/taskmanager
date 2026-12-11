@@ -4,3 +4,5 @@ config/push.php
 deploy.php
 uploads/tasks/*
 !uploads/tasks/.gitkeep
+uploads/avatars/*
+!uploads/avatars/.gitkeep

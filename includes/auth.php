@@ -9,6 +9,7 @@ require_once __DIR__ . '/push.php';
 // once it's done (see the function for details).
 ensure_founder_hr_role_split();
 ensure_role_permissions_table();
+ensure_user_avatar_column();
 
 // Self-healing: create the notifications table the first time it's needed,
 // so this feature doesn't require a manual schema.sql re-import on the live DB.
@@ -504,6 +505,73 @@ function save_task_attachment($taskId, $fileField, $uploaderId) {
     }
     $stmt = $pdo->prepare('INSERT INTO attachments (task_id, original_name, stored_name, uploaded_by) VALUES (?,?,?,?)');
     $stmt->execute([$taskId, $origName, $storedName, $uploaderId]);
+    return true;
+}
+
+// Self-healing: add the avatar column (path under /uploads/avatars/,
+// relative to site root) the first time it's needed.
+function ensure_user_avatar_column() {
+    global $pdo;
+    try {
+        $pdo->exec("ALTER TABLE users ADD COLUMN avatar VARCHAR(255) DEFAULT NULL");
+    } catch (PDOException $e) {
+        // Column already exists - fine.
+    }
+}
+
+// Renders a user's avatar as an <img> if they've uploaded one, otherwise
+// falls back to the existing initials-circle look. $sizePx controls both
+// the circle's diameter and (for initials) its font size proportionally.
+function user_avatar_html($user, $sizePx = 36) {
+    $name = $user['name'] ?? '';
+    $initial = $name !== '' ? strtoupper(substr($name, 0, 1)) : '?';
+    if (!empty($user['avatar']) && is_file(__DIR__ . '/../uploads/avatars/' . basename($user['avatar']))) {
+        $src = '/uploads/avatars/' . rawurlencode($user['avatar']);
+        return '<img src="' . h($src) . '" alt="" class="user-avatar" '
+            . 'style="width:' . (int)$sizePx . 'px;height:' . (int)$sizePx . 'px;object-fit:cover;padding:0;">';
+    }
+    $fontSize = max(12, (int) round($sizePx * 0.4));
+    return '<span class="user-avatar" style="width:' . (int)$sizePx . 'px;height:' . (int)$sizePx
+        . 'px;font-size:' . $fontSize . 'px;">' . h($initial) . '</span>';
+}
+
+// Allowed avatar image extensions and a generous but bounded size limit.
+function avatar_upload_limits() {
+    return ['extensions' => ['jpg', 'jpeg', 'png', 'gif', 'webp'], 'max_bytes' => 3 * 1024 * 1024];
+}
+
+// Saves an uploaded profile picture for $userId (if a file was actually
+// chosen), deleting their previous one. Returns true on success/no-file,
+// or a string error message to show the user.
+function save_user_avatar($userId, $fileField, $oldAvatar) {
+    global $pdo;
+    if (empty($_FILES[$fileField]) || $_FILES[$fileField]['error'] === UPLOAD_ERR_NO_FILE) {
+        return true;
+    }
+    $file = $_FILES[$fileField];
+    if ($file['error'] !== UPLOAD_ERR_OK) {
+        return 'Upload failed, please try again.';
+    }
+    $limits = avatar_upload_limits();
+    if ($file['size'] > $limits['max_bytes']) {
+        return 'Image is too large (max 3 MB).';
+    }
+    $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+    if (!in_array($ext, $limits['extensions'], true) || @getimagesize($file['tmp_name']) === false) {
+        return 'Please upload a JPG, PNG, GIF or WEBP image.';
+    }
+    $uploadDir = __DIR__ . '/../uploads/avatars';
+    if (!is_dir($uploadDir)) {
+        mkdir($uploadDir, 0755, true);
+    }
+    $storedName = bin2hex(random_bytes(16)) . '.' . $ext;
+    if (!move_uploaded_file($file['tmp_name'], $uploadDir . '/' . $storedName)) {
+        return 'Could not save the image, please try again.';
+    }
+    $pdo->prepare('UPDATE users SET avatar = ? WHERE id = ?')->execute([$storedName, $userId]);
+    if ($oldAvatar) {
+        @unlink($uploadDir . '/' . basename($oldAvatar));
+    }
     return true;
 }
 
