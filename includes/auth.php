@@ -323,7 +323,7 @@ function ensure_leave_requests_table() {
     $pdo->exec("CREATE TABLE IF NOT EXISTS leave_requests (
         id INT AUTO_INCREMENT PRIMARY KEY,
         user_id INT NOT NULL,
-        type ENUM('leave','wfh') NOT NULL,
+        type ENUM('leave','wfh','sick','emergency') NOT NULL,
         start_date DATE NOT NULL,
         end_date DATE NOT NULL,
         reason TEXT DEFAULT NULL,
@@ -334,6 +334,13 @@ function ensure_leave_requests_table() {
         INDEX (user_id, status),
         INDEX (status)
     )");
+    // Self-heal an older install whose `type` column only has
+    // 'leave'/'wfh' - add Sick Leave and Emergency Leave as request types.
+    try {
+        $pdo->exec("ALTER TABLE leave_requests MODIFY COLUMN type ENUM('leave','wfh','sick','emergency') NOT NULL");
+    } catch (PDOException $e) {
+        // Already up to date (or column doesn't support widening right now) - ignore.
+    }
 }
 
 // Self-healing: create the notes table the first time it's needed, so this

@@ -132,7 +132,7 @@ CREATE TABLE attendance (
 CREATE TABLE leave_requests (
   id INT AUTO_INCREMENT PRIMARY KEY,
   user_id INT NOT NULL,
-  type ENUM('leave','wfh') NOT NULL,
+  type ENUM('leave','wfh','sick','emergency') NOT NULL,
   start_date DATE NOT NULL,
   end_date DATE NOT NULL,
   reason TEXT DEFAULT NULL,

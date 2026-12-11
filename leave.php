@@ -13,8 +13,13 @@ ensure_holidays_table();
 $isAdmin = is_founder_or_hr($u);
 $isLead = is_lead($u);
 
-$leaveTypeLabels = ['leave' => 'Leave', 'wfh' => 'WFH'];
-$leaveTypeChip = ['leave' => ['bg' => '#F3DEDE', 'text' => '#8A2C2C'], 'wfh' => ['bg' => '#E3E8F5', 'text' => '#30457A']];
+$leaveTypeLabels = ['leave' => 'Leave', 'wfh' => 'WFH', 'sick' => 'Sick Leave', 'emergency' => 'Emergency Leave'];
+$leaveTypeChip = [
+    'leave' => ['bg' => '#F3DEDE', 'text' => '#8A2C2C'],
+    'wfh' => ['bg' => '#E3E8F5', 'text' => '#30457A'],
+    'sick' => ['bg' => '#FCEFD8', 'text' => '#8A5A1E'],
+    'emergency' => ['bg' => '#F8D7DA', 'text' => '#7A1F27'],
+];
 $leaveStatusLabels = ['pending' => 'Pending', 'approved' => 'Approved', 'declined' => 'Declined'];
 $leaveStatusDot = ['pending' => '#C98A3A', 'approved' => '#3FA05C', 'declined' => '#C9473F'];
 
@@ -27,7 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_request'])) {
     $endDate = $_POST['end_date'] ?? '';
     $reason = trim($_POST['reason'] ?? '');
 
-    if (!in_array($type, ['leave', 'wfh'], true)) {
+    if (!in_array($type, ['leave', 'wfh', 'sick', 'emergency'], true)) {
         $leaveError = 'Please choose a valid request type.';
     } elseif (!$startDate || !$endDate || !strtotime($startDate) || !strtotime($endDate)) {
         $leaveError = 'Please provide valid start and end dates.';
@@ -43,7 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_request'])) {
         // manager is set (or the person set as reports_to isn't a
         // manager/admin and so couldn't approve it anyway) - same approver
         // rule as $canDecide below.
-        $notifyMsg = $u['name'] . ' requested ' . ($type === 'wfh' ? 'WFH' : 'Leave')
+        $notifyMsg = $u['name'] . ' requested ' . $leaveTypeLabels[$type]
             . ' (' . date('d M', strtotime($startDate)) . ' - ' . date('d M', strtotime($endDate)) . ').';
 
         $repStmt = $pdo->prepare('SELECT m.id, m.role FROM users req LEFT JOIN users m ON m.id = req.reports_to WHERE req.id = ?');
@@ -181,6 +186,8 @@ if ($isAdmin) {
         <select name="type" required>
           <option value="leave">Leave</option>
           <option value="wfh">WFH</option>
+          <option value="sick">Sick Leave</option>
+          <option value="emergency">Emergency Leave</option>
         </select>
       </div>
       <div>

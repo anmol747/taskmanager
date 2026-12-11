@@ -48,12 +48,13 @@ $nav_badge_counts = get_unread_counts($u['id']);
     <a href="/tasks.php" class="<?= ($active ?? '') === 'tasks' ? 'active' : '' ?>">Team Tasks<?php if ($nav_badge_counts['tasks'] > 0): ?> <span class="nav-badge" id="nav-badge-tasks"><?= (int)$nav_badge_counts['tasks'] ?></span><?php endif; ?></a>
     <?php endif; ?>
     <a href="/time_tracking.php" class="<?= ($active ?? '') === 'time_tracking' ? 'active' : '' ?>">Time Tracking</a>
+    <a href="/reports.php" class="<?= ($active ?? '') === 'reports' ? 'active' : '' ?>">Reports</a>
     <a href="/notes.php" class="<?= ($active ?? '') === 'notes' ? 'active' : '' ?>">Notes</a>
 
     <div class="sidebar-section-label">Attendance</div>
     <a href="/attendance.php" class="<?= ($active ?? '') === 'attendance' ? 'active' : '' ?>">Attendance</a>
     <a href="/leave.php" class="<?= ($active ?? '') === 'leave' ? 'active' : '' ?>">Leave / WFH</a>
-    <a href="/reports.php" class="<?= ($active ?? '') === 'reports' ? 'active' : '' ?>">Reports</a>
+    <a href="/attendance_report.php" class="<?= ($active ?? '') === 'attendance_report' ? 'active' : '' ?>">Attendance Report</a>
 
     <?php if ($u['role'] === 'admin'): ?>
     <div class="sidebar-section-label">Admin</div>
