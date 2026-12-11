@@ -86,21 +86,18 @@ require __DIR__ . '/includes/layout_top.php';
     <tr><th>Name</th><th>Team Members</th><th>Created</th><th></th></tr>
     <?php foreach ($departments as $d): ?>
     <tr>
-      <td>
-        <form method="post" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
-          <input type="hidden" name="edit_id" value="<?= (int)$d['id'] ?>">
-          <input type="text" name="name" value="<?= h($d['name']) ?>" required style="padding:6px 8px;">
-          <button class="btn" type="submit" style="padding:6px 12px;font-size:13px;">Save</button>
-        </form>
-      </td>
+      <td><?= h($d['name']) ?></td>
       <td><?= (int) $d['member_count'] ?></td>
       <td><?= h(date('d M Y', strtotime($d['created_at']))) ?></td>
       <td>
-        <?php if ($d['member_count'] == 0): ?>
-          <a href="?delete=<?= (int)$d['id'] ?>" onclick="return confirm('Delete this department?')">Delete</a>
-        <?php else: ?>
-          <span style="color:#999;">In use</span>
-        <?php endif; ?>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+          <a href="#" class="btn-edit-dept" data-id="<?= (int)$d['id'] ?>" data-name="<?= h($d['name']) ?>">Edit</a>
+          <?php if ($d['member_count'] == 0): ?>
+            <a href="?delete=<?= (int)$d['id'] ?>" onclick="return confirm('Delete this department?')">Delete</a>
+          <?php else: ?>
+            <span style="color:#999;">In use</span>
+          <?php endif; ?>
+        </div>
       </td>
     </tr>
     <?php endforeach; ?>
@@ -109,5 +106,51 @@ require __DIR__ . '/includes/layout_top.php';
     <?php endif; ?>
   </table>
 </div>
+
+<div id="editDeptOverlay" class="edit-user-overlay">
+  <div class="edit-user-modal">
+    <h3 style="margin-top:0;">Edit Department</h3>
+    <form method="post">
+      <input type="hidden" name="edit_id" id="edit_dept_id">
+      <label>Department Name</label>
+      <input type="text" name="name" id="edit_dept_name" required>
+      <div style="display:flex;gap:10px;margin-top:14px;">
+        <button class="btn" type="submit">Save Changes</button>
+        <button type="button" class="btn-cancel-edit">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var overlay = document.getElementById('editDeptOverlay');
+  var idField = document.getElementById('edit_dept_id');
+  var nameField = document.getElementById('edit_dept_name');
+
+  function openModal(link) {
+    idField.value = link.getAttribute('data-id');
+    nameField.value = link.getAttribute('data-name') || '';
+    overlay.classList.add('open');
+  }
+  function closeModal() {
+    overlay.classList.remove('open');
+  }
+
+  document.querySelectorAll('.btn-edit-dept').forEach(function (link) {
+    link.addEventListener('click', function (e) {
+      e.preventDefault();
+      openModal(link);
+    });
+  });
+  overlay.querySelector('.btn-cancel-edit').addEventListener('click', closeModal);
+  overlay.addEventListener('click', function (e) {
+    if (e.target === overlay) closeModal();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') closeModal();
+  });
+});
+</script>
 
 <?php require __DIR__ . '/includes/layout_bottom.php'; ?>
