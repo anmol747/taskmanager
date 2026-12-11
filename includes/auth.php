@@ -167,7 +167,7 @@ function leave_request_recipients($pdo, $applicantId) {
         }
     }
 
-    if ($applicant['role'] === 'executive') {
+    if ($applicant['role'] === 'team') {
         if ($applicant['reports_to']) {
             $mgrStmt = $pdo->prepare("SELECT id, name, email FROM users WHERE id = ? AND role = 'manager' AND active = 1");
             $mgrStmt->execute([$applicant['reports_to']]);
@@ -226,6 +226,19 @@ function notify_leave_request($applicantId, $applicantName, $type, $startDate, $
             send_app_email($r['email'], $r['name'], $subject, $body);
         }
     }
+}
+
+// Display label for a stored role + designation - same rule users.php's
+// own role_label() uses (kept separately there to avoid a name clash):
+// admin shows as Founder unless the designation says Hr/HR, manager shows
+// as Team Lead, team/executive shows as Executive.
+function user_role_label($role, $designation = '') {
+    if ($role === 'admin') {
+        return (stripos((string)$designation, 'hr') === 0) ? 'Hr' : 'Founder';
+    }
+    if ($role === 'manager') return 'Team Lead';
+    if ($role === 'team' || $role === 'executive') return 'Executive';
+    return ucfirst((string) $role);
 }
 
 // Returns unread notification counts for a user, split by sidebar tab, e.g.

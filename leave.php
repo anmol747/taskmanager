@@ -57,7 +57,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['decide_request'])) {
     $decision = $_POST['decision'] ?? '';
 
     if ($requestId && in_array($decision, ['approved', 'declined'], true)) {
-        $check = $pdo->prepare('SELECT lr.id, lr.user_id, req_user.reports_to
+        $check = $pdo->prepare('SELECT lr.id, lr.user_id, lr.type, req_user.reports_to
             FROM leave_requests lr
             JOIN users req_user ON req_user.id = lr.user_id
             WHERE lr.id = ? AND lr.status = "pending"');
@@ -71,8 +71,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['decide_request'])) {
             $stmt->execute([$decision, $u['id'], $requestId]);
 
             $verb = $decision === 'approved' ? 'approved' : 'declined';
-            notify_user($row['user_id'], null, $u['name'] . ' ' . $verb . ' your leave/WFH request.', $u['id'], 'leave');
+            $typeLabel = $leaveTypeLabels[$row['type']] ?? ucfirst($row['type']);
+            $deciderLabel = user_role_label($u['role'], $u['designation'] ?? '');
+            notify_user($row['user_id'], null, $u['name'] . ' (' . $deciderLabel . ') ' . $verb . ' your ' . $typeLabel . ' request.', $u['id'], 'leave');
         }
+    }
+}
+
+// Admin/HR/Founder-only: permanently remove a leave/WFH request - for
+// cleaning up test data or anything wrongly entered (there's no "edit
+// dates" yet, so this + a fresh resubmission is the fix for wrong dates).
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_request']) && $isAdmin) {
+    $deleteId = (int) $_POST['delete_request_id'];
+    if ($deleteId) {
+        $pdo->prepare('DELETE FROM leave_requests WHERE id = ?')->execute([$deleteId]);
     }
 }
 
@@ -94,7 +106,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_holiday']) && 
     }
 }
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && (isset($_POST['create_request']) || isset($_POST['decide_request']) || isset($_POST['add_holiday']) || isset($_POST['delete_holiday']))) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && (isset($_POST['create_request']) || isset($_POST['decide_request']) || isset($_POST['add_holiday']) || isset($_POST['delete_holiday']) || isset($_POST['delete_request']))) {
     header('Location: /leave.php' . ($leaveSuccess ? '?submitted=1' : ''));
     exit;
 }
@@ -258,6 +270,13 @@ if ($isAdmin) {
             <input type="hidden" name="decide_request" value="1">
             <button class="btn leave-decline-btn" type="submit">Decline</button>
           </form>
+          <?php if ($isAdmin): ?>
+          <form method="post" style="display:inline" onsubmit="return confirm('Permanently delete this request? This cannot be undone.');">
+            <input type="hidden" name="delete_request_id" value="<?= (int)$r['id'] ?>">
+            <input type="hidden" name="delete_request" value="1">
+            <button class="btn leave-decline-btn" type="submit" style="padding:4px 8px;font-size:12px;">Delete</button>
+          </form>
+          <?php endif; ?>
         </td>
       </tr>
     <?php endforeach; ?>
@@ -269,9 +288,9 @@ if ($isAdmin) {
 <div class="card">
   <h3 style="margin-top:0;"><?= $isAdmin ? 'Decision History (All)' : 'Decision History (Your Team)' ?></h3>
   <table>
-    <tr><th>Requester</th><th>Type</th><th>Start</th><th>End</th><th>Decision</th><th>Decided By</th><th>Decided At</th></tr>
+    <tr><th>Requester</th><th>Type</th><th>Start</th><th>End</th><th>Decision</th><th>Decided By</th><th>Decided At</th><?php if ($isAdmin): ?><th>Actions</th><?php endif; ?></tr>
     <?php if (!$decisionHistory): ?>
-      <tr><td colspan="7">No decisions recorded yet.</td></tr>
+      <tr><td colspan="<?= $isAdmin ? 8 : 7 ?>">No decisions recorded yet.</td></tr>
     <?php endif; ?>
     <?php foreach ($decisionHistory as $r): $tc = $leaveTypeChip[$r['type']] ?? ['bg' => '#eee', 'text' => '#555']; ?>
       <tr>
@@ -282,6 +301,15 @@ if ($isAdmin) {
         <td><span class="status-dot-badge"><span class="dot" style="background:<?= h($leaveStatusDot[$r['status']] ?? '#999') ?>;"></span><?= h($leaveStatusLabels[$r['status']] ?? $r['status']) ?></span></td>
         <td><?= $r['decider_name'] ? h($r['decider_name']) : '—' ?></td>
         <td><?= $r['decided_at'] ? h(date('d M Y, h:i A', strtotime($r['decided_at']))) : '—' ?></td>
+        <?php if ($isAdmin): ?>
+        <td>
+          <form method="post" style="display:inline" onsubmit="return confirm('Permanently delete this request? This cannot be undone.');">
+            <input type="hidden" name="delete_request_id" value="<?= (int)$r['id'] ?>">
+            <input type="hidden" name="delete_request" value="1">
+            <button class="btn leave-decline-btn" type="submit" style="padding:4px 8px;font-size:12px;">Delete</button>
+          </form>
+        </td>
+        <?php endif; ?>
       </tr>
     <?php endforeach; ?>
   </table>
