@@ -13,6 +13,8 @@ if (($active ?? '') === 'my_tasks') {
 } elseif (($active ?? '') === 'tasks') {
     $newly_notified_task_ids = get_unread_task_ids($u['id'], 'tasks');
     mark_tab_read($u['id'], 'tasks');
+} elseif (($active ?? '') === 'leave') {
+    mark_tab_read($u['id'], 'leave');
 }
 $nav_badge_counts = get_unread_counts($u['id']);
 ?>
@@ -53,7 +55,7 @@ $nav_badge_counts = get_unread_counts($u['id']);
 
     <div class="sidebar-section-label">Attendance</div>
     <a href="/attendance.php" class="<?= ($active ?? '') === 'attendance' ? 'active' : '' ?>">Attendance</a>
-    <a href="/leave.php" class="<?= ($active ?? '') === 'leave' ? 'active' : '' ?>">Leave / WFH</a>
+    <a href="/leave.php" class="<?= ($active ?? '') === 'leave' ? 'active' : '' ?>">Leave / WFH<?php if ($nav_badge_counts['leave'] > 0): ?> <span class="nav-badge" id="nav-badge-leave"><?= (int)$nav_badge_counts['leave'] ?></span><?php endif; ?></a>
     <a href="/attendance_report.php" class="<?= ($active ?? '') === 'attendance_report' ? 'active' : '' ?>">Attendance Report</a>
 
     <?php if ($u['role'] === 'admin'): ?>

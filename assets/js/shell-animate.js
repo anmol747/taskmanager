@@ -42,8 +42,10 @@ document.addEventListener('DOMContentLoaded', function () {
 // next to "My Tasks" / "Team Tasks" in place. No popups: the badge itself,
 // and opening that tab, is the whole notification.
 (function () {
+  var TAB_HREFS = { my_tasks: 'my_tasks', tasks: 'tasks', leave: 'leave' };
+
   function applyCount(tab, count) {
-    var link = document.querySelector('.sidebar a[href="/' + (tab === 'my_tasks' ? 'my_tasks' : 'tasks') + '.php"]');
+    var link = document.querySelector('.sidebar a[href="/' + (TAB_HREFS[tab] || tab) + '.php"]');
     if (!link) return;
     var badge = document.getElementById('nav-badge-' + tab);
     if (count > 0) {
@@ -67,6 +69,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!counts) return;
         applyCount('my_tasks', counts.my_tasks || 0);
         applyCount('tasks', counts.tasks || 0);
+        applyCount('leave', counts.leave || 0);
       })
       .catch(function () { /* silent — never break the page over a poll failure */ });
   }

@@ -217,7 +217,7 @@ function notify_leave_request($applicantId, $applicantName, $type, $startDate, $
     ensure_notifications_table();
     foreach ($recipients as $r) {
         $stmt = $pdo->prepare('INSERT INTO notifications (user_id, task_id, actor_id, tab, message) VALUES (?,?,?,?,?)');
-        $stmt->execute([$r['id'], null, $applicantId, 'my_tasks', $message]);
+        $stmt->execute([$r['id'], null, $applicantId, 'leave', $message]);
         send_push_notification($r['id'], $message);
 
         if (defined('MAIL_HOST') && !empty($r['email'])) {
@@ -229,13 +229,13 @@ function notify_leave_request($applicantId, $applicantName, $type, $startDate, $
 }
 
 // Returns unread notification counts for a user, split by sidebar tab, e.g.
-// ['my_tasks' => 3, 'tasks' => 1]. Used to render nav badges.
+// ['my_tasks' => 3, 'tasks' => 1, 'leave' => 2]. Used to render nav badges.
 function get_unread_counts($userId) {
     global $pdo;
     ensure_notifications_table();
     $stmt = $pdo->prepare('SELECT tab, COUNT(*) AS c FROM notifications WHERE user_id = ? AND is_read = 0 GROUP BY tab');
     $stmt->execute([$userId]);
-    $counts = ['my_tasks' => 0, 'tasks' => 0];
+    $counts = ['my_tasks' => 0, 'tasks' => 0, 'leave' => 0];
     foreach ($stmt->fetchAll() as $row) {
         if (isset($counts[$row['tab']])) {
             $counts[$row['tab']] = (int) $row['c'];

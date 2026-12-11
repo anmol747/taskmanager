@@ -71,7 +71,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['decide_request'])) {
             $stmt->execute([$decision, $u['id'], $requestId]);
 
             $verb = $decision === 'approved' ? 'approved' : 'declined';
-            notify_user($row['user_id'], null, $u['name'] . ' ' . $verb . ' your leave/WFH request.', $u['id'], 'my_tasks');
+            notify_user($row['user_id'], null, $u['name'] . ' ' . $verb . ' your leave/WFH request.', $u['id'], 'leave');
         }
     }
 }
