@@ -131,6 +131,103 @@ function notify_task_assignment($userId, $taskId, $actorId, $task, $tab = 'my_ta
     send_push_notification($userId, $message);
 }
 
+// Returns the users (id, name, email) who should hear about a leave/WFH
+// request, based on the applicant's place in the approval chain:
+//   Executive  -> their Team Lead (reports_to, role=manager) + every Hr + every Founder
+//   Team Lead  -> every Hr + every Founder
+//   Hr         -> every Founder
+//   Founder    -> nobody (top of the chain, nothing to notify)
+// "Hr" vs "Founder" among role=admin users is decided by designation (same
+// rule as users.php's role-label helper: designation starting with "hr" is
+// Hr, anything else is Founder). Always excludes the applicant themself and
+// inactive users, and never returns a duplicate.
+function leave_request_recipients($pdo, $applicantId) {
+    $appStmt = $pdo->prepare('SELECT id, role, reports_to FROM users WHERE id = ?');
+    $appStmt->execute([$applicantId]);
+    $applicant = $appStmt->fetch();
+    if (!$applicant) {
+        return [];
+    }
+
+    $recipients = [];
+    $addUser = function ($row) use (&$recipients, $applicantId) {
+        if ($row && $row['id'] && (int)$row['id'] !== (int)$applicantId) {
+            $recipients[(int)$row['id']] = $row;
+        }
+    };
+
+    $admins = $pdo->query("SELECT id, name, email, designation FROM users WHERE role = 'admin' AND active = 1")->fetchAll();
+    $hrAdmins = [];
+    $founderAdmins = [];
+    foreach ($admins as $a) {
+        if (stripos((string)$a['designation'], 'hr') === 0) {
+            $hrAdmins[] = $a;
+        } else {
+            $founderAdmins[] = $a;
+        }
+    }
+
+    if ($applicant['role'] === 'executive') {
+        if ($applicant['reports_to']) {
+            $mgrStmt = $pdo->prepare("SELECT id, name, email FROM users WHERE id = ? AND role = 'manager' AND active = 1");
+            $mgrStmt->execute([$applicant['reports_to']]);
+            $addUser($mgrStmt->fetch());
+        }
+        foreach ($hrAdmins as $a) { $addUser($a); }
+        foreach ($founderAdmins as $a) { $addUser($a); }
+    } elseif ($applicant['role'] === 'manager') {
+        foreach ($hrAdmins as $a) { $addUser($a); }
+        foreach ($founderAdmins as $a) { $addUser($a); }
+    } elseif ($applicant['role'] === 'admin') {
+        $applicantIsHr = false;
+        foreach ($admins as $a) {
+            if ((int)$a['id'] === (int)$applicantId) {
+                $applicantIsHr = stripos((string)$a['designation'], 'hr') === 0;
+                break;
+            }
+        }
+        if ($applicantIsHr) {
+            foreach ($founderAdmins as $a) { $addUser($a); }
+        }
+        // Founder applying: nobody above them - no recipients.
+    }
+
+    return array_values($recipients);
+}
+
+// Notifies the right people (per leave_request_recipients()) that a
+// leave/WFH/sick/emergency request was submitted - in-app notification +
+// push + a direct email to each recipient (no CC chains - every recipient
+// gets their own email).
+function notify_leave_request($applicantId, $applicantName, $type, $startDate, $endDate, $reasonText) {
+    global $pdo;
+    $recipients = leave_request_recipients($pdo, $applicantId);
+    if (!$recipients) {
+        return;
+    }
+
+    $labels = ['leave' => 'Leave', 'wfh' => 'WFH', 'sick' => 'Sick Leave', 'emergency' => 'Emergency Leave'];
+    $typeLabel = $labels[$type] ?? ucfirst($type);
+    $message = $applicantName . ' requested ' . $typeLabel
+        . ' (' . date('d M', strtotime($startDate)) . ' - ' . date('d M', strtotime($endDate)) . ').';
+    if ($reasonText) {
+        $message .= "\nReason: " . $reasonText;
+    }
+
+    ensure_notifications_table();
+    foreach ($recipients as $r) {
+        $stmt = $pdo->prepare('INSERT INTO notifications (user_id, task_id, actor_id, tab, message) VALUES (?,?,?,?,?)');
+        $stmt->execute([$r['id'], null, $applicantId, 'my_tasks', $message]);
+        send_push_notification($r['id'], $message);
+
+        if (defined('MAIL_HOST') && !empty($r['email'])) {
+            $subject = 'Task Manager: ' . $typeLabel . ' request from ' . $applicantName;
+            $body = render_notification_email($typeLabel . ' Request', $message, 'https://taskmanager.oddtusk.com/leave.php');
+            send_app_email($r['email'], $r['name'], $subject, $body);
+        }
+    }
+}
+
 // Returns unread notification counts for a user, split by sidebar tab, e.g.
 // ['my_tasks' => 3, 'tasks' => 1]. Used to render nav badges.
 function get_unread_counts($userId) {
