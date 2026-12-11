@@ -219,7 +219,7 @@ if ($isAdmin) {
     <div>
       <label style="visibility:hidden;">Add</label>
       <input type="hidden" name="add_holiday" value="1">
-      <button class="btn" type="submit">Add holiday</button>
+      <button class="btn" type="submit" style="padding:9px 18px;border:1px solid transparent;margin-bottom:14px;">Add holiday</button>
     </div>
   </form>
   <table>
