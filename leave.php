@@ -271,13 +271,6 @@ if ($isAdmin) {
               <input type="hidden" name="decide_request" value="1">
               <button class="btn leave-decline-btn" type="submit" style="padding:6px 12px;font-size:13px;">Decline</button>
             </form>
-            <?php if ($isAdmin): ?>
-            <form method="post" style="display:inline" onsubmit="return confirm('Permanently delete this request? This cannot be undone.');">
-              <input type="hidden" name="delete_request_id" value="<?= (int)$r['id'] ?>">
-              <input type="hidden" name="delete_request" value="1">
-              <button class="btn leave-decline-btn" type="submit" style="padding:6px 12px;font-size:13px;background:#8a2c2c;border-color:#8a2c2c;">Delete</button>
-            </form>
-            <?php endif; ?>
           </div>
         </td>
       </tr>
