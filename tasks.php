@@ -200,7 +200,7 @@ $tasks = $pdo->query($sql)->fetchAll();
       <div class="rte-editor" contenteditable="true" data-placeholder="Describe the task... paste a link here if needed"></div>
       <input type="hidden" name="description">
       <div class="rte-footer">
-        <label style="margin:0;">📎 Attach a file (optional)</label>
+        <label style="margin:0;"><?= icon('paperclip', 14) ?> Attach a file (optional)</label>
         <input type="file" name="attachment">
       </div>
     </div>

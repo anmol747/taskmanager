@@ -85,21 +85,21 @@ if ($empId) {
 
   <div class="icon-stat-row">
     <div class="icon-stat">
-      <span class="icon-box">&#9201;</span>
+      <span class="icon-box"><?= icon('clock') ?></span>
       <div>
         <small>Hours this week</small>
         <strong><?= h($weekHours) ?>h</strong>
       </div>
     </div>
     <div class="icon-stat">
-      <span class="icon-box">&#128197;</span>
+      <span class="icon-box"><?= icon('calendar') ?></span>
       <div>
         <small>Days present this month</small>
         <strong><?= h($daysPresentThisMonth) ?></strong>
       </div>
     </div>
     <div class="icon-stat">
-      <span class="icon-box">&#128203;</span>
+      <span class="icon-box"><?= icon('clipboard') ?></span>
       <div>
         <small>Open tasks</small>
         <strong><?= h($openTasks) ?></strong>

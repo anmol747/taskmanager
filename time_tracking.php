@@ -157,9 +157,9 @@ if ($isAdmin || $isLead) {
 <div class="sage-wrap">
 
 <div class="icon-stat-row">
-  <div class="icon-stat"><span class="icon-box">&#9989;</span><div><small>Working hours (all time)</small><strong><?= h(tt_format_hours($myWorked)) ?></strong></div></div>
-  <div class="icon-stat"><span class="icon-box">&#9888;</span><div><small>Overdue hours (all time)</small><strong><?= h(tt_format_hours($myOverdue)) ?></strong></div></div>
-  <div class="icon-stat"><span class="icon-box">&#128197;</span><div><small>Punched in today</small><strong><?= h(tt_format_hours($punchedSecondsToday)) ?></strong></div></div>
+  <div class="icon-stat"><span class="icon-box"><?= icon('check-circle') ?></span><div><small>Working hours (all time)</small><strong><?= h(tt_format_hours($myWorked)) ?></strong></div></div>
+  <div class="icon-stat"><span class="icon-box"><?= icon('warning') ?></span><div><small>Overdue hours (all time)</small><strong><?= h(tt_format_hours($myOverdue)) ?></strong></div></div>
+  <div class="icon-stat"><span class="icon-box"><?= icon('calendar') ?></span><div><small>Punched in today</small><strong><?= h(tt_format_hours($punchedSecondsToday)) ?></strong></div></div>
 </div>
 
 <div class="card">

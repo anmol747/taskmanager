@@ -4,7 +4,7 @@
 <!-- Floating sticky-note button (visible on every page, like a WhatsApp
      chat bubble) - quick view/add/pin/delete of the user's personal notes
      without leaving the current page. Backed by notes_quick.php. -->
-<button type="button" id="notes-fab" class="notes-fab" title="Quick notes" aria-label="Quick notes">&#128221;</button>
+<button type="button" id="notes-fab" class="notes-fab" title="Quick notes" aria-label="Quick notes"><?= icon('edit') ?></button>
 <div id="notes-fab-panel" class="notes-fab-panel" style="display:none;">
   <div class="notes-fab-header">
     <span>Quick Notes</span>
@@ -27,6 +27,8 @@
 
 <script>
 (function () {
+  var ICON_CHECK = '<?= icon_js('check', 14) ?>';
+  var ICON_STAR = '<?= icon_js('star', 14) ?>';
   var fab = document.getElementById('notes-fab');
   var panel = document.getElementById('notes-fab-panel');
   var closeBtn = document.getElementById('notes-fab-close');
@@ -84,8 +86,8 @@
             + '<div class="notes-fab-item-body">' + (tagsHtml ? '<div class="notes-fab-tags">' + tagsHtml + '</div>' : '') + titleHtml
             + '<div class="notes-fab-item-content">' + escapeHtml(n.content) + '</div>' + dateHtml + '</div>'
             + '<div class="notes-fab-item-actions">'
-            + '<button type="button" class="' + completeClass + '" data-action="complete" data-id="' + n.id + '" title="Mark complete">&#10003;</button>'
-            + '<button type="button" class="' + starClass + '" data-action="star" data-id="' + n.id + '" title="Toggle important">&#9733;</button>'
+            + '<button type="button" class="' + completeClass + '" data-action="complete" data-id="' + n.id + '" title="Mark complete">' + ICON_CHECK + '</button>'
+            + '<button type="button" class="' + starClass + '" data-action="star" data-id="' + n.id + '" title="Toggle important">' + ICON_STAR + '</button>'
             + '<button type="button" class="notes-fab-del" data-action="delete" data-id="' + n.id + '" title="Delete">&times;</button>'
             + '</div></div>';
         }).join('');

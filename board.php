@@ -160,7 +160,7 @@ function board_filter_url($overrides) {
               </div>
               <a href="/task_view.php?id=<?= (int)$t['id'] ?>" class="board-card-title"><?= h($t['title']) ?></a>
               <div class="board-card-foot">
-                <span class="due-pill"><?= $t['due_date'] ? '&#128337; ' . h(date('d M', strtotime($t['due_date']))) : 'No due date' ?></span>
+                <span class="due-pill"><?= $t['due_date'] ? icon('clock', 14) . ' ' . h(date('d M', strtotime($t['due_date']))) : 'No due date' ?></span>
                 <span class="board-avatar" title="<?= h($t['assignee_name'] ?: 'Unassigned') ?>"><?= h(board_initials($t['assignee_name'])) ?></span>
               </div>
             </div>

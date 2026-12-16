@@ -111,10 +111,10 @@ $exportUrl = '?month=' . urlencode($monthParam) . '&export=csv';
 </div>
 
 <div class="icon-stat-row">
-  <div class="icon-stat"><span class="icon-box">&#127796;</span><div><small>Leave days</small><strong><?= $totals['leave'] ?></strong></div></div>
-  <div class="icon-stat"><span class="icon-box">&#127968;</span><div><small>WFH days</small><strong><?= $totals['wfh'] ?></strong></div></div>
-  <div class="icon-stat"><span class="icon-box">&#129658;</span><div><small>Sick leave days</small><strong><?= $totals['sick'] ?></strong></div></div>
-  <div class="icon-stat"><span class="icon-box">&#9888;</span><div><small>Emergency leave days</small><strong><?= $totals['emergency'] ?></strong></div></div>
+  <div class="icon-stat"><span class="icon-box"><?= icon('sun') ?></span><div><small>Leave days</small><strong><?= $totals['leave'] ?></strong></div></div>
+  <div class="icon-stat"><span class="icon-box"><?= icon('home') ?></span><div><small>WFH days</small><strong><?= $totals['wfh'] ?></strong></div></div>
+  <div class="icon-stat"><span class="icon-box"><?= icon('medical') ?></span><div><small>Sick leave days</small><strong><?= $totals['sick'] ?></strong></div></div>
+  <div class="icon-stat"><span class="icon-box"><?= icon('warning') ?></span><div><small>Emergency leave days</small><strong><?= $totals['emergency'] ?></strong></div></div>
 </div>
 
 <div class="card">

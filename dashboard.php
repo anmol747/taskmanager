@@ -208,21 +208,21 @@ if ($employeeId) {
 <?php endif; ?>
 
 <div class="icon-stat-row">
-  <div class="icon-stat"><span class="icon-box">&#128194;</span><div><small>Active projects</small><strong><?= $projectCount ?></strong></div></div>
-  <div class="icon-stat"><span class="icon-box">&#9888;</span><div><small>Overdue tasks</small><strong><?= $overdueCount ?></strong></div></div>
-  <div class="icon-stat"><span class="icon-box">&#128313;</span><div><small>Active</small><strong><?= $myStatusCounts['Pending'] ?></strong></div></div>
-  <div class="icon-stat"><span class="icon-box">&#128260;</span><div><small>Processing</small><strong><?= $myStatusCounts['Processing'] ?></strong></div></div>
-  <div class="icon-stat"><span class="icon-box">&#128065;</span><div><small>Review</small><strong><?= $myStatusCounts['Review'] ?></strong></div></div>
-  <div class="icon-stat"><span class="icon-box">&#9989;</span><div><small>Complete</small><strong><?= $myStatusCounts['Complete'] ?></strong></div></div>
+  <div class="icon-stat"><span class="icon-box"><?= icon('folder') ?></span><div><small>Active projects</small><strong><?= $projectCount ?></strong></div></div>
+  <div class="icon-stat"><span class="icon-box"><?= icon('warning') ?></span><div><small>Overdue tasks</small><strong><?= $overdueCount ?></strong></div></div>
+  <div class="icon-stat"><span class="icon-box"><?= icon('circle-dot') ?></span><div><small>Active</small><strong><?= $myStatusCounts['Pending'] ?></strong></div></div>
+  <div class="icon-stat"><span class="icon-box"><?= icon('refresh') ?></span><div><small>Processing</small><strong><?= $myStatusCounts['Processing'] ?></strong></div></div>
+  <div class="icon-stat"><span class="icon-box"><?= icon('eye') ?></span><div><small>Review</small><strong><?= $myStatusCounts['Review'] ?></strong></div></div>
+  <div class="icon-stat"><span class="icon-box"><?= icon('check-circle') ?></span><div><small>Complete</small><strong><?= $myStatusCounts['Complete'] ?></strong></div></div>
 </div>
 
 <?php if (is_founder_or_hr($u)): ?>
 <div class="icon-stat-row">
-  <div class="icon-stat"><span class="icon-box">&#128101;</span><div><small>Active team members</small><strong><?= $memberCount ?></strong></div></div>
-  <div class="icon-stat"><span class="icon-box">&#128313;</span><div><small>Pending company-wide</small><strong><?= $statusCounts['Pending'] ?></strong></div></div>
-  <div class="icon-stat"><span class="icon-box">&#128260;</span><div><small>Processing company-wide</small><strong><?= $statusCounts['Processing'] ?></strong></div></div>
-  <div class="icon-stat"><span class="icon-box">&#128065;</span><div><small>Review company-wide</small><strong><?= $statusCounts['Review'] ?></strong></div></div>
-  <div class="icon-stat"><span class="icon-box">&#9989;</span><div><small>Complete company-wide</small><strong><?= $statusCounts['Complete'] ?></strong></div></div>
+  <div class="icon-stat"><span class="icon-box"><?= icon('users') ?></span><div><small>Active team members</small><strong><?= $memberCount ?></strong></div></div>
+  <div class="icon-stat"><span class="icon-box"><?= icon('circle-dot') ?></span><div><small>Pending company-wide</small><strong><?= $statusCounts['Pending'] ?></strong></div></div>
+  <div class="icon-stat"><span class="icon-box"><?= icon('refresh') ?></span><div><small>Processing company-wide</small><strong><?= $statusCounts['Processing'] ?></strong></div></div>
+  <div class="icon-stat"><span class="icon-box"><?= icon('eye') ?></span><div><small>Review company-wide</small><strong><?= $statusCounts['Review'] ?></strong></div></div>
+  <div class="icon-stat"><span class="icon-box"><?= icon('check-circle') ?></span><div><small>Complete company-wide</small><strong><?= $statusCounts['Complete'] ?></strong></div></div>
 </div>
 <?php endif; ?>
 

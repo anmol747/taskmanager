@@ -100,7 +100,7 @@ $nav_badge_counts = get_unread_counts($u['id']);
     <div class="page-blob page-blob-3"></div>
     <div class="topbar">
       <div class="topbar-left">
-        <label for="nav-toggle" class="nav-toggle-btn" aria-label="Open menu">&#9776;</label>
+        <label for="nav-toggle" class="nav-toggle-btn" aria-label="Open menu"><?= icon('menu') ?></label>
         <h2><span class="topbar-breadcrumb">Task Manager<span class="topbar-breadcrumb-sep">/</span></span><?= h($page_title ?? '') ?></h2>
       </div>
       <div class="topbar-search">
@@ -116,7 +116,7 @@ $nav_badge_counts = get_unread_counts($u['id']);
           </span>
         </label>
         <label class="push-toggle" id="push-toggle-wrap" title="Browser notifications" style="display:none;">
-          <span class="push-toggle-label">&#128276; Notifications</span>
+          <span class="push-toggle-label"><?= icon('bell') ?> Notifications</span>
           <span class="push-toggle-switch">
             <input type="checkbox" id="push-toggle-input">
             <span class="push-toggle-slider"></span>

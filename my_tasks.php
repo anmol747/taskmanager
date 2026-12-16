@@ -62,7 +62,7 @@ function render_group($title, $rows, $newIds = []) {
     echo '<div class="card"><h3>' . h($title) . '</h3><table><tr><th>Title</th><th>Assigned by</th><th>Project</th><th>Status</th><th>Due</th></tr>';
     if (!$rows) echo '<tr><td colspan="5">Nothing here.</td></tr>';
     foreach ($rows as $t) {
-        $fileNote = $t['attachment_count'] > 0 ? ' <span title="File attached">&#128206;</span>' : '';
+        $fileNote = $t['attachment_count'] > 0 ? ' <span title="File attached">' . icon('paperclip', 14) . '</span>' : '';
         $newNote = in_array((int)$t['id'], $newIds, true) ? ' <span class="task-new-dot" title="New comment or update"></span>' : '';
         $isOverdueProcessing = is_processing_status($t['status']) && $t['due_date'] && strtotime($t['due_date']) < time();
         $rowStyle = $isOverdueProcessing ? ' style="background:#FBE7E7;"' : '';

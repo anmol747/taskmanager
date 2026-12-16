@@ -11,6 +11,7 @@ require_once __DIR__ . '/../config/db.php';
 try { $pdo->exec("SET time_zone = '+05:30'"); } catch (PDOException $e) {}
 require_once __DIR__ . '/mailer.php';
 require_once __DIR__ . '/push.php';
+require_once __DIR__ . '/icons.php';
 
 // One-time, self-healing: splits the old combined 'admin' role into
 // 'founder' and 'hr' so they can be given different access. Cheap no-op

@@ -154,8 +154,8 @@ require_once __DIR__ . '/includes/layout_top.php';
     <?php else: ?>
       <div style="border:1px solid #eee;border-radius:12px;padding:14px 18px;margin-bottom:12px;<?= $note['is_complete'] ? 'opacity:0.6;background:#F7F7F7;' : ($note['is_important'] ? 'border-color:#E0B65C;background:#FFF9EC;' : '') ?>">
         <div style="margin-bottom:6px;display:flex;gap:6px;flex-wrap:wrap;">
-          <?php if ($note['is_complete']): ?><span class="chip" style="background:#D7F0E0;color:#1F7A4D;">&#10003; Completed</span><?php endif; ?>
-          <?php if ($note['is_important']): ?><span class="chip" style="background:#FBE8B8;color:#8A5A00;">&#9733; Important</span><?php endif; ?>
+          <?php if ($note['is_complete']): ?><span class="chip" style="background:#D7F0E0;color:#1F7A4D;"><?= icon('check', 14) ?> Completed</span><?php endif; ?>
+          <?php if ($note['is_important']): ?><span class="chip" style="background:#FBE8B8;color:#8A5A00;"><?= icon('star', 14) ?> Important</span><?php endif; ?>
           <?php if ($note['project_name']): ?><span class="chip" style="background:#E3E8F5;color:#30457A;"><?= h($note['project_name']) ?> (<?= h($note['project_code']) ?>)</span><?php endif; ?>
         </div>
         <?php if ($note['title']): ?><div style="font-weight:bold;margin-bottom:4px;<?= $note['is_complete'] ? 'text-decoration:line-through;' : '' ?>"><?= h($note['title']) ?></div><?php endif; ?>

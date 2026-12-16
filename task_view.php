@@ -263,7 +263,7 @@ $attachments = $attachments->fetchAll();
     <ul style="margin:6px 0 0;padding-left:18px;">
       <?php foreach ($attachments as $a): ?>
         <li style="font-size:13px;">
-          <a href="/uploads/tasks/<?= h($a['stored_name']) ?>" download="<?= h($a['original_name']) ?>">&#128206; <?= h($a['original_name']) ?></a>
+          <a href="/uploads/tasks/<?= h($a['stored_name']) ?>" download="<?= h($a['original_name']) ?>"><?= icon('paperclip', 14) ?> <?= h($a['original_name']) ?></a>
           <span style="color:#999;"> &ndash; uploaded by <?= h($a['uploader_name'] ?? 'Unknown') ?></span>
         </li>
       <?php endforeach; ?>
