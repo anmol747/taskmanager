@@ -1,6 +1,14 @@
 <?php
+// All dates/times in this app (attendance punch in/out, task due dates,
+// time tracking) should be in India Standard Time, not the server's
+// default (often UTC on shared hosting). Setting this here, before
+// anything else runs, makes every date()/time() call and every MySQL
+// NOW()/CURDATE() (via the SET time_zone below) agree with IST.
+date_default_timezone_set('Asia/Kolkata');
+
 session_start();
 require_once __DIR__ . '/../config/db.php';
+try { $pdo->exec("SET time_zone = '+05:30'"); } catch (PDOException $e) {}
 require_once __DIR__ . '/mailer.php';
 require_once __DIR__ . '/push.php';
 
