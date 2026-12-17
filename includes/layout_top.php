@@ -42,7 +42,7 @@ $nav_badge_counts = get_unread_counts($u['id']);
 <div class="app-shell">
   <div class="sidebar">
     <div class="brand">
-      <span class="brand-logo"><span class="brand-mark">O</span>Task Manager</span>
+      <span class="brand-logo"><img src="/assets/img/logo.png?v=2" alt="Task Manager">Task Manager</span>
       <label for="nav-toggle" class="nav-toggle-btn nav-toggle-close" aria-label="Close menu">&times;</label>
     </div>
     <div class="sidebar-section-label">Plan</div>
