@@ -134,9 +134,13 @@ foreach ($viewableUsers as $vUser) {
 
 // A day can have more than one session now - fold them into one summary
 // row per date: earliest clock_in, latest clock_out (null if any session
-// that day is still open), and total seconds worked that day.
+// that day is still open), and total seconds worked that day. Also keep
+// every individual session per date (viewCalSessionsByDate) so a specific
+// day's punch in/out history (and whether it was Office or Remote) can be
+// looked up below the calendar.
 $viewCalAttendanceStmt = $pdo->prepare('SELECT * FROM attendance WHERE user_id = ? AND date BETWEEN ? AND ? ORDER BY clock_in ASC');
 $viewCalAttendanceStmt->execute([$viewUserId, $monthStart, $monthEnd]);
+$viewCalSessionsByDate = [];
 foreach ($viewCalAttendanceStmt->fetchAll() as $r) {
     $d = $r['date'];
     if (!isset($viewCalAttendanceByDate[$d])) {
@@ -149,7 +153,17 @@ foreach ($viewCalAttendanceStmt->fetchAll() as $r) {
     }
     $end = $r['clock_out'] ? strtotime($r['clock_out']) : time();
     $viewCalAttendanceByDate[$d]['total_seconds'] += max(0, $end - strtotime($r['clock_in']));
+    $viewCalSessionsByDate[$d][] = $r;
 }
+
+// Which date's sessions to list below the calendar - whatever day the user
+// clicked (?day=YYYY-MM-DD), defaulting to today if that's in the month
+// being viewed, otherwise the 1st of the viewed month.
+$dayParam = $_GET['day'] ?? '';
+if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $dayParam) || substr($dayParam, 0, 7) !== $monthParam) {
+    $dayParam = (substr($today, 0, 7) === $monthParam) ? $today : $monthStart;
+}
+$selectedDaySessions = $viewCalSessionsByDate[$dayParam] ?? [];
 // Status dot colors — same palette language as the Board and the Horalo
 // reference attendance view (green/amber/blue/gray dots, not maroon badges).
 function attendance_status_dot($clockIn, $clockOut) {
@@ -247,13 +261,15 @@ function attendance_status_dot($clockIn, $clockOut) {
       $cellClasses = 'calendar-cell';
       if ($isToday) $cellClasses .= ' is-today';
       if ($holiday) $cellClasses .= ' is-holiday';
+      if ($cellDate === $dayParam) $cellClasses .= ' is-selected';
     ?>
-      <div class="<?= h($cellClasses) ?>">
+      <a class="<?= h($cellClasses) ?>" href="?month=<?= h($monthParam) ?>&view_user=<?= (int) $viewUserId ?>&day=<?= h($cellDate) ?>">
         <span class="calendar-day-num"><?= $day ?></span>
         <?php if ($viewAttendanceRow && $viewAttendanceRow['clock_in']): [, $dotColor] = attendance_status_dot($viewAttendanceRow['clock_in'], $viewAttendanceRow['clock_out']); ?>
           <span class="status-dot-badge"><span class="dot" style="background:<?= h($dotColor) ?>;"></span></span>
           <div style="font-size:10px;color:#999;line-height:1.3;">
             <?= h(format_hours($viewAttendanceRow['total_seconds'])) ?>
+            <?php if ($viewAttendanceRow['mode']): ?> &middot; <?= h(ucfirst($viewAttendanceRow['mode'])) ?><?php endif; ?>
           </div>
         <?php else: ?>
           <span class="status-dot-badge"><span class="dot" style="background:#ccc;"></span></span>
@@ -261,7 +277,7 @@ function attendance_status_dot($clockIn, $clockOut) {
         <?php if ($holiday): ?>
           <div class="calendar-holiday-name"><?= h($holiday['name']) ?></div>
         <?php endif; ?>
-      </div>
+      </a>
     <?php endfor; ?>
     <?php
       $viewTrailing = (7 - (($firstWeekday - 1 + $daysInMonth) % 7)) % 7;
@@ -269,6 +285,27 @@ function attendance_status_dot($clockIn, $clockOut) {
       <div class="calendar-cell is-outside"></div>
     <?php endfor; ?>
   </div>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0;">
+    Punch in / punch out on <?= h(date('d M Y', strtotime($dayParam))) ?>
+    <?= $viewUserId !== (int) $u['id'] ? ' — ' . h($viewUserName) : '' ?>
+  </h3>
+  <?php if (!$selectedDaySessions): ?>
+    <p style="margin:0;color:#999;">No punch in/out recorded for this date. Click any day in the calendar above to see its sessions.</p>
+  <?php else: ?>
+    <table>
+      <tr><th>Clock in</th><th>Clock out</th><th>Mode</th></tr>
+      <?php foreach ($selectedDaySessions as $s): ?>
+        <tr>
+          <td><?= $s['clock_in'] ? h(date('d M Y, h:i A', strtotime($s['clock_in']))) : '—' ?></td>
+          <td><?= $s['clock_out'] ? h(date('d M Y, h:i A', strtotime($s['clock_out']))) : 'Still clocked in' ?></td>
+          <td><?= $s['mode'] ? h(ucfirst($s['mode'])) : '—' ?></td>
+        </tr>
+      <?php endforeach; ?>
+    </table>
+  <?php endif; ?>
 </div>
 
 <?php require_once __DIR__ . '/includes/layout_bottom.php'; ?>
