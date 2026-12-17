@@ -79,6 +79,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_user'])) {
             $stmt->execute([$name, $email, $hash, $role, $designation ?: null, $department_id, $reports_to, $date_of_joining]);
             $roleLabels = ['founder' => 'Admin', 'hr' => 'Hr', 'team_lead' => 'Team Lead', 'executive' => 'Executive'];
             $success = "User \"$name\" added as " . ($roleLabels[$roleChoice] ?? ucfirst($role)) . ".";
+
+            // Email the new account's own login details to their own address -
+            // never to the admin who created it - so they have the credentials
+            // without the admin having to forward them manually.
+            $welcomeMessage = "Hi $name,\n\nAn account has been created for you on the Oddtusk Task Manager.\n\n"
+                . "Login email: $email\n"
+                . "Password: $password\n\n"
+                . "Please log in and change your password from your profile once you're in.";
+            $welcomeBody = render_notification_email('Your Task Manager account is ready', $welcomeMessage, 'https://taskmanager.oddtusk.com/login.php', 'Log in');
+            send_app_email($email, $name, 'Your Task Manager account is ready', $welcomeBody);
         }
     }
 }
