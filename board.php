@@ -64,7 +64,7 @@ $mineOnly = isset($_GET['mine']) && $_GET['mine'] === '1';
 // looks a task up by its finished status later).
 $sql = "SELECT t.id, t.title, t.status, t.priority, t.due_date, t.project_id,
     p.name AS project_name,
-    a.id AS assignee_id, a.name AS assignee_name,
+    a.id AS assignee_id, a.name AS assignee_name, a.avatar AS assignee_avatar,
     c.name AS creator_name,
     (SELECT MAX(al.created_at) FROM activity_logs al WHERE al.task_id = t.id AND al.action = 'status_changed' AND al.new_value = 'done') AS completed_at
   FROM tasks t
@@ -87,13 +87,6 @@ $byColumn = array_fill_keys(array_keys($columns), []);
 foreach ($tasks as $t) {
     $label = status_label($t['status']);
     if (isset($byColumn[$label])) $byColumn[$label][] = $t;
-}
-
-function board_initials($name) {
-    if (!$name) return '?';
-    $parts = preg_split('/\s+/', trim($name));
-    $initials = strtoupper(substr($parts[0], 0, 1) . (count($parts) > 1 ? substr(end($parts), 0, 1) : ''));
-    return $initials;
 }
 
 // Project tag colors — a fixed pastel palette cycled by project id, so each
@@ -167,7 +160,7 @@ function board_filter_url($overrides) {
               </div>
               <div class="board-card-foot">
                 <span class="due-pill"><?= $t['due_date'] ? icon('clock', 14) . ' ' . h(date('d M', strtotime($t['due_date']))) : 'No due date' ?></span>
-                <span class="board-avatar" title="<?= h($t['assignee_name'] ?: 'Unassigned') ?>"><?= h(board_initials($t['assignee_name'])) ?></span>
+                <span title="<?= h($t['assignee_name'] ?: 'Unassigned') ?>"><?= user_avatar_html(['name' => $t['assignee_name'], 'avatar' => $t['assignee_avatar']], 22) ?></span>
               </div>
             </div>
           <?php endforeach; ?>
