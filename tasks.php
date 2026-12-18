@@ -246,10 +246,27 @@ $tasks = $pdo->query($sql)->fetchAll();
 <?php
 // Completed tasks, tracked by the date they were actually marked Complete
 // (not due date) - scoped the same way the list above is: everything for
-// Founder/Hr, just this department for a Team Lead.
+// Founder/Hr, just this department for a Team Lead. This is also where a
+// task that has dropped off the Board (Board only keeps a completed task
+// through the day it was finished) can still be found, by person and/or
+// by date / date range - Founder/Hr/Team Lead get the "who" filter, since
+// they're the ones who'd ask "what did Priya finish last week".
+$canFilterByPerson = $isAdmin || is_lead($u);
+
+$completedFrom = trim($_GET['completed_from'] ?? '');
+$completedTo = trim($_GET['completed_to'] ?? '');
+$validDate = fn($d) => (bool) preg_match('/^\d{4}-\d{2}-\d{2}$/', $d);
+if (!$validDate($completedFrom)) $completedFrom = '';
+if (!$validDate($completedTo)) $completedTo = '';
+if ($completedFrom && !$completedTo) $completedTo = $completedFrom;
+$usingCustomDates = $completedFrom !== '';
+
 $completedRange = $_GET['completed_range'] ?? '30';
 $allowedRanges = ['7', '30', '90', 'all'];
 if (!in_array($completedRange, $allowedRanges, true)) $completedRange = '30';
+
+$completedUserId = (int)($_GET['completed_user_id'] ?? 0);
+if (!$canFilterByPerson) $completedUserId = 0;
 
 $completedSql = "SELECT t.id, t.title, p.name AS project_name, usr.name AS assignee_name,
     (SELECT MAX(al.created_at) FROM activity_logs al WHERE al.task_id = t.id AND al.action = 'status_changed' AND al.new_value = 'done') AS completed_at
@@ -257,30 +274,52 @@ $completedSql = "SELECT t.id, t.title, p.name AS project_name, usr.name AS assig
   JOIN projects p ON p.id = t.project_id
   LEFT JOIN users usr ON usr.id = t.assignee_id
   WHERE t.status = 'done'";
+$completedParams = [];
 if (!$isAdmin) {
     $completedSql .= ' AND usr.department_id = ' . (int)$u['department_id'];
 }
+if ($completedUserId) {
+    $completedSql .= ' AND t.assignee_id = ?';
+    $completedParams[] = $completedUserId;
+}
 $completedSql .= " HAVING completed_at IS NOT NULL";
-if ($completedRange !== 'all') {
+if ($usingCustomDates) {
+    $completedSql .= ' AND completed_at >= ? AND completed_at < DATE_ADD(?, INTERVAL 1 DAY)';
+    $completedParams[] = $completedFrom . ' 00:00:00';
+    $completedParams[] = $completedTo;
+} elseif ($completedRange !== 'all') {
     $completedSql .= ' AND completed_at >= DATE_SUB(NOW(), INTERVAL ' . (int)$completedRange . ' DAY)';
 }
 $completedSql .= ' ORDER BY completed_at DESC';
-$completedTasks = $pdo->query($completedSql)->fetchAll();
+$completedStmt = $pdo->prepare($completedSql);
+$completedStmt->execute($completedParams);
+$completedTasks = $completedStmt->fetchAll();
 
 $rangeLabels = ['7' => 'Last 7 days', '30' => 'Last 30 days', '90' => 'Last 90 days', 'all' => 'All time'];
 ?>
 <div class="card">
-  <h3 style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
-    <span>Completed</span>
-    <form method="get" style="margin:0;">
-      <?php if ($filterProject): ?><input type="hidden" name="project_id" value="<?= (int)$filterProject ?>"><?php endif; ?>
-      <select name="completed_range" onchange="this.form.submit()" style="font-size:13px;">
-        <?php foreach ($rangeLabels as $value => $label): ?>
-          <option value="<?= h($value) ?>" <?= $completedRange === $value ? 'selected' : '' ?>><?= h($label) ?></option>
+  <h3 style="margin-bottom:10px;">Completed</h3>
+  <form method="get" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+    <?php if ($filterProject): ?><input type="hidden" name="project_id" value="<?= (int)$filterProject ?>"><?php endif; ?>
+    <?php if ($canFilterByPerson): ?>
+      <select name="completed_user_id" onchange="this.form.submit()" style="font-size:13px;">
+        <option value="0">Everyone</option>
+        <?php foreach ($assignable as $usr): ?>
+          <option value="<?= (int)$usr['id'] ?>" <?= $completedUserId === (int)$usr['id'] ? 'selected' : '' ?>><?= h($usr['name']) ?></option>
         <?php endforeach; ?>
       </select>
-    </form>
-  </h3>
+    <?php endif; ?>
+    <select name="completed_range" onchange="this.form.submit()" style="font-size:13px;">
+      <?php foreach ($rangeLabels as $value => $label): ?>
+        <option value="<?= h($value) ?>" <?= (!$usingCustomDates && $completedRange === $value) ? 'selected' : '' ?>><?= h($label) ?></option>
+      <?php endforeach; ?>
+    </select>
+    <span style="color:#999;font-size:12px;">or pick a date / range:</span>
+    <label style="margin:0;font-size:12px;">From <input type="date" name="completed_from" value="<?= h($completedFrom) ?>" style="font-size:13px;"></label>
+    <label style="margin:0;font-size:12px;">To <input type="date" name="completed_to" value="<?= h($completedTo) ?>" style="font-size:13px;"></label>
+    <button class="btn" type="submit" style="padding:4px 12px;font-size:12px;">Apply</button>
+    <?php if ($usingCustomDates): ?><a href="/tasks.php<?= $filterProject ? '?project_id=' . (int)$filterProject : '' ?>" style="font-size:12px;">Clear</a><?php endif; ?>
+  </form>
   <table>
     <tr><th>Title</th><th>Project</th><th>Assigned to</th><th>Completed on</th></tr>
     <?php if (!$completedTasks): ?><tr><td colspan="4">Nothing completed in this range.</td></tr><?php endif; ?>

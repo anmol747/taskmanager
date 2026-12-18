@@ -57,15 +57,22 @@ $projects = $pdo->query('SELECT id, name FROM projects ORDER BY name')->fetchAll
 $projectFilter = (int)($_GET['project_id'] ?? 0);
 $mineOnly = isset($_GET['mine']) && $_GET['mine'] === '1';
 
+// Completed tasks stay on the Board only through the day they were
+// completed - from the next day on they drop off here (nothing is
+// deleted; they're still fully visible via My Tasks / Team Tasks /
+// task search / the dated Completed lists, which is where someone
+// looks a task up by its finished status later).
 $sql = "SELECT t.id, t.title, t.status, t.priority, t.due_date, t.project_id,
     p.name AS project_name,
     a.id AS assignee_id, a.name AS assignee_name,
-    c.name AS creator_name
+    c.name AS creator_name,
+    (SELECT MAX(al.created_at) FROM activity_logs al WHERE al.task_id = t.id AND al.action = 'status_changed' AND al.new_value = 'done') AS completed_at
   FROM tasks t
   JOIN projects p ON p.id = t.project_id
   LEFT JOIN users a ON a.id = t.assignee_id
   LEFT JOIN users c ON c.id = t.created_by
-  WHERE t.status NOT IN ('cancelled')";
+  WHERE t.status NOT IN ('cancelled')
+    AND (t.status != 'done' OR (SELECT MAX(al.created_at) FROM activity_logs al WHERE al.task_id = t.id AND al.action = 'status_changed' AND al.new_value = 'done') >= CURDATE())";
 
 if ($projectFilter) { $sql .= ' AND t.project_id = ?'; $params[] = $projectFilter; }
 if ($mineOnly) { $sql .= ' AND t.assignee_id = ?'; $params[] = $u['id']; }
