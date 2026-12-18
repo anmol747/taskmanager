@@ -86,73 +86,7 @@ render_group('Overdue', $overdue, $newly_notified_task_ids);
 render_group('Today', $today, $newly_notified_task_ids);
 render_group('Later / no due date', $later, $newly_notified_task_ids);
 
-// Completed tasks, tracked by the date they were actually marked Complete
-// (not due date) - so "what did I finish a month ago / 6-7 days ago" is
-// answerable, and tasks that have already dropped off the Board (Board
-// only keeps a completed task through the day it was finished) can still
-// be found here, by date or date range. Pulled from activity_logs (the
-// status_changed -> done entry), since tasks has no separate completed_at
-// column.
-$completedFrom = trim($_GET['completed_from'] ?? '');
-$completedTo = trim($_GET['completed_to'] ?? '');
-$validDate = fn($d) => (bool) preg_match('/^\d{4}-\d{2}-\d{2}$/', $d);
-if (!$validDate($completedFrom)) $completedFrom = '';
-if (!$validDate($completedTo)) $completedTo = '';
-// A single date picked (From only, or From = To) is just a range of one day.
-if ($completedFrom && !$completedTo) $completedTo = $completedFrom;
-
-$completedRange = $_GET['completed_range'] ?? '30';
-$allowedRanges = ['7', '30', '90', 'all'];
-if (!in_array($completedRange, $allowedRanges, true)) $completedRange = '30';
-$usingCustomDates = $completedFrom !== '';
-
-$completedSql = "SELECT t.id, t.title, p.name AS project_name,
-    (SELECT MAX(al.created_at) FROM activity_logs al WHERE al.task_id = t.id AND al.action = 'status_changed' AND al.new_value = 'done') AS completed_at
-  FROM tasks t
-  JOIN projects p ON p.id = t.project_id
-  WHERE t.assignee_id = ? AND t.status = 'done'
-  HAVING completed_at IS NOT NULL";
-$completedParams = [$u['id']];
-if ($usingCustomDates) {
-    $completedSql .= ' AND completed_at >= ? AND completed_at < DATE_ADD(?, INTERVAL 1 DAY)';
-    $completedParams[] = $completedFrom . ' 00:00:00';
-    $completedParams[] = $completedTo;
-} elseif ($completedRange !== 'all') {
-    $completedSql .= ' AND completed_at >= DATE_SUB(NOW(), INTERVAL ' . (int)$completedRange . ' DAY)';
-}
-$completedSql .= ' ORDER BY completed_at DESC';
-$completedStmt = $pdo->prepare($completedSql);
-$completedStmt->execute($completedParams);
-$completedTasks = $completedStmt->fetchAll();
-
-$rangeLabels = ['7' => 'Last 7 days', '30' => 'Last 30 days', '90' => 'Last 90 days', 'all' => 'All time'];
-?>
-<div class="card">
-  <h3 style="margin-bottom:10px;">Completed</h3>
-  <form method="get" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
-    <select name="completed_range" onchange="this.form.submit()" style="font-size:13px;">
-      <?php foreach ($rangeLabels as $value => $label): ?>
-        <option value="<?= h($value) ?>" <?= (!$usingCustomDates && $completedRange === $value) ? 'selected' : '' ?>><?= h($label) ?></option>
-      <?php endforeach; ?>
-    </select>
-    <span style="color:#999;font-size:12px;">or pick a date / range:</span>
-    <label style="margin:0;font-size:12px;">From <input type="date" name="completed_from" value="<?= h($completedFrom) ?>" style="font-size:13px;"></label>
-    <label style="margin:0;font-size:12px;">To <input type="date" name="completed_to" value="<?= h($completedTo) ?>" style="font-size:13px;"></label>
-    <button class="btn" type="submit" style="padding:4px 12px;font-size:12px;">Apply</button>
-    <?php if ($usingCustomDates): ?><a href="/my_tasks.php" style="font-size:12px;">Clear</a><?php endif; ?>
-  </form>
-  <table>
-    <tr><th>Title</th><th>Project</th><th>Completed on</th></tr>
-    <?php if (!$completedTasks): ?><tr><td colspan="3">Nothing completed in this range.</td></tr><?php endif; ?>
-    <?php foreach ($completedTasks as $t): ?>
-      <tr>
-        <td><a href="/task_view.php?id=<?= (int)$t['id'] ?>"><?= h($t['title']) ?></a></td>
-        <td><?= h($t['project_name']) ?></td>
-        <td><?= h(date('d M Y, H:i', strtotime($t['completed_at']))) ?></td>
-      </tr>
-    <?php endforeach; ?>
-  </table>
-</div>
-<?php
+// Completed tasks have their own "Task Completed" tab now (task_completed.php),
+// not a section on this page.
 
 require_once __DIR__ . '/includes/layout_bottom.php';

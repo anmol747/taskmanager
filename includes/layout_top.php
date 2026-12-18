@@ -51,6 +51,7 @@ $nav_badge_counts = get_unread_counts($u['id']);
     <a href="/assign_task.php" class="<?= ($active ?? '') === 'assign_task' ? 'active' : '' ?>">Assign Task</a>
     <?php endif; ?>
     <a href="/my_tasks.php" class="<?= ($active ?? '') === 'my_tasks' ? 'active' : '' ?>">My Tasks<?php if ($nav_badge_counts['my_tasks'] > 0): ?> <span class="nav-badge" id="nav-badge-my_tasks"><?= (int)$nav_badge_counts['my_tasks'] ?></span><?php endif; ?></a>
+    <a href="/task_completed.php" class="<?= ($active ?? '') === 'task_completed' ? 'active' : '' ?>">Task Completed</a>
     <?php if (user_can($u, 'board')): ?>
     <a href="/board.php" class="<?= ($active ?? '') === 'board' ? 'active' : '' ?>">Board</a>
     <?php endif; ?>
