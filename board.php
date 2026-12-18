@@ -154,7 +154,7 @@ function board_filter_url($overrides) {
               <div class="board-card-assign">
                 <?= icon('users', 13) ?> <?= h($t['assignee_name'] ?: 'Unassigned') ?>
                 <?php if ($t['creator_name']): ?>
-                  <span class="board-card-assign-by">&middot; by <?= h($t['creator_name']) ?></span>
+                  <span class="board-card-assign-by">&middot; assigned by <?= h($t['creator_name']) ?></span>
                 <?php endif; ?>
               </div>
               <div class="board-card-foot">
