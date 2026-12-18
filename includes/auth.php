@@ -775,7 +775,7 @@ function ensure_leave_requests_table() {
     $pdo->exec("CREATE TABLE IF NOT EXISTS leave_requests (
         id INT AUTO_INCREMENT PRIMARY KEY,
         user_id INT NOT NULL,
-        type ENUM('leave','wfh','sick','emergency') NOT NULL,
+        type ENUM('leave','wfh','sick','emergency','cl','sl','pl') NOT NULL,
         start_date DATE NOT NULL,
         end_date DATE NOT NULL,
         reason TEXT DEFAULT NULL,
@@ -786,13 +786,71 @@ function ensure_leave_requests_table() {
         INDEX (user_id, status),
         INDEX (status)
     )");
-    // Self-heal an older install whose `type` column only has
-    // 'leave'/'wfh' - add Sick Leave and Emergency Leave as request types.
+    // Self-heal an older install whose `type` column is missing newer
+    // request types - widen it to the current full set.
     try {
-        $pdo->exec("ALTER TABLE leave_requests MODIFY COLUMN type ENUM('leave','wfh','sick','emergency') NOT NULL");
+        $pdo->exec("ALTER TABLE leave_requests MODIFY COLUMN type ENUM('leave','wfh','sick','emergency','cl','sl','pl') NOT NULL");
     } catch (PDOException $e) {
         // Already up to date (or column doesn't support widening right now) - ignore.
     }
+}
+
+// Self-healing: create the leave_type_limits table the first time it's
+// needed, and seed it with the standard annual entitlements (CL 6, SL 6,
+// PL 12, WFH 24 per year) if it's empty. Founder/Hr can change these numbers
+// later (see leave.php's "Leave Type Limits" card) without a code change.
+function ensure_leave_type_limits_table() {
+    global $pdo;
+    $pdo->exec("CREATE TABLE IF NOT EXISTS leave_type_limits (
+        type VARCHAR(20) PRIMARY KEY,
+        full_name VARCHAR(100) NOT NULL,
+        annual_limit INT NOT NULL,
+        updated_by INT DEFAULT NULL,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    )");
+    $count = (int) $pdo->query('SELECT COUNT(*) c FROM leave_type_limits')->fetch()['c'];
+    if ($count === 0) {
+        $seed = $pdo->prepare('INSERT INTO leave_type_limits (type, full_name, annual_limit) VALUES (?,?,?)');
+        $seed->execute(['cl', 'Casual Leave', 6]);
+        $seed->execute(['sl', 'Sick Leave', 6]);
+        $seed->execute(['pl', 'Paid Leave', 12]);
+        $seed->execute(['wfh', 'Work From Home', 24]);
+    }
+}
+
+// Returns [type => ['full_name' => ..., 'annual_limit' => ...]] for every
+// leave type that has a yearly limit set (currently CL/SL/PL/WFH).
+function get_leave_type_limits() {
+    global $pdo;
+    ensure_leave_type_limits_table();
+    $rows = $pdo->query('SELECT type, full_name, annual_limit FROM leave_type_limits ORDER BY FIELD(type, "cl","sl","pl","wfh")')->fetchAll();
+    $out = [];
+    foreach ($rows as $r) {
+        $out[$r['type']] = ['full_name' => $r['full_name'], 'annual_limit' => (int) $r['annual_limit']];
+    }
+    return $out;
+}
+
+// Approved + pending days of $type a user has taken within the given
+// calendar year, clipped to the year's bounds - used to show "used X of Y"
+// against a leave type's annual limit. Pending is included (not just
+// approved) so the balance already reflects what's awaiting a decision,
+// which is what the approver needs to see to judge an over-limit request.
+function leave_days_used_in_year($pdo, $userId, $type, $year, $excludeRequestId = null) {
+    $yearStart = $year . '-01-01';
+    $yearEnd = $year . '-12-31';
+    $sql = "SELECT COALESCE(SUM(DATEDIFF(LEAST(end_date, ?), GREATEST(start_date, ?)) + 1), 0) AS days
+        FROM leave_requests
+        WHERE user_id = ? AND type = ? AND status IN ('approved','pending')
+          AND start_date <= ? AND end_date >= ?";
+    $params = [$yearEnd, $yearStart, $userId, $type, $yearEnd, $yearStart];
+    if ($excludeRequestId) {
+        $sql .= ' AND id != ?';
+        $params[] = $excludeRequestId;
+    }
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($params);
+    return (int) $stmt->fetch()['days'];
 }
 
 // Self-healing: create the notes table the first time it's needed, so this

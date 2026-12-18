@@ -9,17 +9,36 @@ require_login();
 $u = current_user();
 ensure_leave_requests_table();
 ensure_holidays_table();
+ensure_leave_type_limits_table();
 
 $isAdmin = is_founder_or_hr($u);
 $isLead = is_lead($u);
 
-$leaveTypeLabels = ['leave' => 'Leave', 'wfh' => 'WFH', 'sick' => 'Sick Leave', 'emergency' => 'Emergency Leave'];
+// 'leave'/'sick'/'emergency' are the original request types (kept as-is for
+// history); 'cl'/'sl'/'pl' are the newer, limited types with an annual cap
+// tracked in leave_type_limits (see Attendance Report for the yearly
+// balance view). 'wfh' is shared between both - same type, now with a
+// yearly limit too.
+$leaveTypeLabels = [
+    'leave' => 'Leave',
+    'wfh' => 'WFH (Work From Home)',
+    'sick' => 'Sick Leave',
+    'emergency' => 'Emergency Leave',
+    'cl' => 'CL (Casual Leave)',
+    'sl' => 'SL (Sick Leave)',
+    'pl' => 'PL (Paid Leave)',
+];
 $leaveTypeChip = [
     'leave' => ['bg' => '#F3DEDE', 'text' => '#8A2C2C'],
     'wfh' => ['bg' => '#E3E8F5', 'text' => '#30457A'],
     'sick' => ['bg' => '#FCEFD8', 'text' => '#8A5A1E'],
     'emergency' => ['bg' => '#F8D7DA', 'text' => '#7A1F27'],
+    'cl' => ['bg' => '#E2EFE0', 'text' => '#2E6B3E'],
+    'sl' => ['bg' => '#FCEFD8', 'text' => '#8A5A1E'],
+    'pl' => ['bg' => '#E8E1F3', 'text' => '#5A3A8A'],
 ];
+$leaveTypeLimits = get_leave_type_limits(); // cl/sl/pl/wfh => full_name, annual_limit
+$currentYear = (int) date('Y');
 $leaveStatusLabels = ['pending' => 'Pending', 'approved' => 'Approved', 'declined' => 'Declined'];
 $leaveStatusDot = ['pending' => '#C98A3A', 'approved' => '#3FA05C', 'declined' => '#C9473F'];
 
@@ -32,7 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_request'])) {
     $endDate = $_POST['end_date'] ?? '';
     $reason = trim($_POST['reason'] ?? '');
 
-    if (!in_array($type, ['leave', 'wfh', 'sick', 'emergency'], true)) {
+    if (!in_array($type, ['leave', 'wfh', 'sick', 'emergency', 'cl', 'sl', 'pl'], true)) {
         $leaveError = 'Please choose a valid request type.';
     } elseif (!$startDate || !$endDate || !strtotime($startDate) || !strtotime($endDate)) {
         $leaveError = 'Please provide valid start and end dates.';
@@ -108,7 +127,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_holiday']) && 
     }
 }
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && (isset($_POST['create_request']) || isset($_POST['decide_request']) || isset($_POST['add_holiday']) || isset($_POST['delete_holiday']) || isset($_POST['delete_request']))) {
+// Founder/Hr only: change a leave type's yearly entitlement (e.g. bump
+// CL from 6 to 8 days/year). Team Leads can't touch this.
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_leave_limit']) && $isAdmin) {
+    $limitType = $_POST['limit_type'] ?? '';
+    $newLimit = (int) ($_POST['annual_limit'] ?? -1);
+    if (in_array($limitType, ['cl', 'sl', 'pl', 'wfh'], true) && $newLimit >= 0) {
+        $stmt = $pdo->prepare('UPDATE leave_type_limits SET annual_limit = ?, updated_by = ? WHERE type = ?');
+        $stmt->execute([$newLimit, $u['id'], $limitType]);
+    }
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && (isset($_POST['create_request']) || isset($_POST['decide_request']) || isset($_POST['add_holiday']) || isset($_POST['delete_holiday']) || isset($_POST['delete_request']) || isset($_POST['update_leave_limit']))) {
     header('Location: /leave.php' . ($leaveSuccess ? '?submitted=1' : ''));
     exit;
 }
@@ -170,7 +200,34 @@ if ($isAdmin) {
     $holidaysStmt->execute();
     $companyHolidays = $holidaysStmt->fetchAll();
 }
+
+// This year's used-vs-limit balance for the logged-in user, for the four
+// types that carry an annual cap (CL/SL/PL/WFH) - shown above the request
+// form so they know where they stand before applying. Submitting is never
+// blocked here even if a type is already used up; the approver (Team
+// Lead/Hr/Founder) is the one who decides whether to approve it anyway.
+$myBalances = [];
+foreach ($leaveTypeLimits as $type => $info) {
+    $used = leave_days_used_in_year($pdo, $u['id'], $type, $currentYear);
+    $myBalances[$type] = ['used' => $used, 'limit' => $info['annual_limit'], 'full_name' => $info['full_name']];
+}
 ?>
+<div class="card">
+  <h3 style="margin-top:0;">Your Leave Balance — <?= h((string) $currentYear) ?></h3>
+  <p style="color:#777;font-size:13px;margin-top:-6px;">Includes pending requests, so this already reflects anything awaiting a decision.</p>
+  <table>
+    <tr><th>Type</th><th>Used</th><th>Limit / year</th><th>Remaining</th></tr>
+    <?php foreach ($myBalances as $type => $b): $overLimit = $b['used'] >= $b['limit']; ?>
+      <tr<?= $overLimit ? ' style="background:#F8D7DA;"' : '' ?>>
+        <td><?= h(strtoupper($type)) ?> (<?= h($b['full_name']) ?>)</td>
+        <td><?= (int) $b['used'] ?></td>
+        <td><?= (int) $b['limit'] ?></td>
+        <td><?= max(0, $b['limit'] - $b['used']) ?><?= $overLimit ? ' <strong style="color:#7A1F27;">— limit reached</strong>' : '' ?></td>
+      </tr>
+    <?php endforeach; ?>
+  </table>
+</div>
+
 <div class="card">
   <h3 style="margin-top:0;">Request Leave / WFH</h3>
   <?php if ($leaveSuccess): ?>
@@ -184,8 +241,11 @@ if ($isAdmin) {
       <div>
         <label>Type</label>
         <select name="type" required>
+          <option value="cl">CL (Casual Leave)</option>
+          <option value="sl">SL (Sick Leave)</option>
+          <option value="pl">PL (Paid Leave)</option>
+          <option value="wfh">WFH (Work From Home)</option>
           <option value="leave">Leave</option>
-          <option value="wfh">WFH</option>
           <option value="sick">Sick Leave</option>
           <option value="emergency">Emergency Leave</option>
         </select>
@@ -243,6 +303,28 @@ if ($isAdmin) {
     <?php endforeach; ?>
   </table>
 </div>
+
+<div class="card">
+  <h3 style="margin-top:0;">Leave Type Limits</h3>
+  <p style="color:#777;font-size:13px;margin-top:-6px;">Annual entitlement per person. Founder/Hr only - Team Leads can view balances but not change these.</p>
+  <table>
+    <tr><th>Type</th><th>Limit / year</th><th>Update</th></tr>
+    <?php foreach ($leaveTypeLimits as $type => $info): ?>
+      <tr>
+        <td><?= h(strtoupper($type)) ?> (<?= h($info['full_name']) ?>)</td>
+        <td><?= (int) $info['annual_limit'] ?></td>
+        <td>
+          <form method="post" style="display:flex;gap:6px;align-items:center;">
+            <input type="hidden" name="limit_type" value="<?= h($type) ?>">
+            <input type="number" name="annual_limit" min="0" value="<?= (int) $info['annual_limit'] ?>" style="width:70px;font-size:13px;">
+            <input type="hidden" name="update_leave_limit" value="1">
+            <button class="btn" type="submit" style="padding:4px 10px;font-size:12px;">Save</button>
+          </form>
+        </td>
+      </tr>
+    <?php endforeach; ?>
+  </table>
+</div>
 <?php endif; ?>
 
 <?php if ($isAdmin || $isLead): ?>
@@ -253,10 +335,21 @@ if ($isAdmin) {
     <?php if (!$pendingApprovals): ?>
       <tr><td colspan="6">No pending requests.</td></tr>
     <?php endif; ?>
-    <?php foreach ($pendingApprovals as $r): $tc = $leaveTypeChip[$r['type']] ?? ['bg' => '#eee', 'text' => '#555']; ?>
+    <?php foreach ($pendingApprovals as $r):
+        $tc = $leaveTypeChip[$r['type']] ?? ['bg' => '#eee', 'text' => '#555'];
+        $limitInfo = $leaveTypeLimits[$r['type']] ?? null;
+        $overLimit = false;
+        if ($limitInfo) {
+            $reqYear = (int) date('Y', strtotime($r['start_date']));
+            $overLimit = leave_days_used_in_year($pdo, (int) $r['user_id'], $r['type'], $reqYear) > $limitInfo['annual_limit'];
+        }
+    ?>
       <tr>
         <td><?= h($r['requester_name']) ?><?= $r['requester_designation'] ? ' (' . h($r['requester_designation']) . ')' : '' ?></td>
-        <td><span class="chip" style="background:<?= h($tc['bg']) ?>;color:<?= h($tc['text']) ?>;"><?= h($leaveTypeLabels[$r['type']] ?? $r['type']) ?></span></td>
+        <td>
+          <span class="chip" style="background:<?= h($tc['bg']) ?>;color:<?= h($tc['text']) ?>;"><?= h($leaveTypeLabels[$r['type']] ?? $r['type']) ?></span>
+          <?php if ($overLimit): ?><br><span style="color:#7A1F27;font-size:11px;font-weight:bold;">Over annual limit</span><?php endif; ?>
+        </td>
         <td><?= h(date('d M Y', strtotime($r['start_date']))) ?></td>
         <td><?= h(date('d M Y', strtotime($r['end_date']))) ?></td>
         <td><?= h($r['reason'] ?: '—') ?></td>

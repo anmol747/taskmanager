@@ -7,8 +7,15 @@ require_once __DIR__ . '/includes/layout_top.php';
 
 $u = current_user();
 ensure_leave_requests_table();
+ensure_leave_type_limits_table();
 
 $leaveTypeLabels = ['leave' => 'Leave', 'wfh' => 'WFH', 'sick' => 'Sick Leave', 'emergency' => 'Emergency Leave'];
+$leaveTypeLimits = get_leave_type_limits(); // cl/sl/pl/wfh => full_name, annual_limit
+
+// --- Year picker for the Leave Balance section below (separate from the
+// month picker above - annual limits are a calendar-year concept) ---
+$balanceYear = (int) ($_GET['balance_year'] ?? date('Y'));
+if ($balanceYear < 2000 || $balanceYear > 2100) $balanceYear = (int) date('Y');
 
 // --- Month picker (defaults to current month) - same pattern as attendance.php's calendar ---
 $monthParam = $_GET['month'] ?? date('Y-m');
@@ -97,6 +104,41 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
 }
 
 $exportUrl = '?month=' . urlencode($monthParam) . '&export=csv';
+
+// --- Yearly CL/SL/PL/WFH balance: who's used how much of their annual
+// entitlement, for the same people this report already shows. Counts
+// approved + pending days (so a request awaiting a decision already shows
+// up against the limit, the same way Leave / WFH's own balance box does). ---
+$balanceYearStart = $balanceYear . '-01-01';
+$balanceYearEnd = $balanceYear . '-12-31';
+$limitedTypes = array_keys($leaveTypeLimits); // cl, sl, pl, wfh
+$balanceSql = "SELECT user_id, type,
+        SUM(DATEDIFF(LEAST(end_date, ?), GREATEST(start_date, ?)) + 1) AS days
+    FROM leave_requests
+    WHERE status IN ('approved','pending')
+      AND type IN (" . implode(',', array_fill(0, count($limitedTypes), '?')) . ")
+      AND start_date <= ? AND end_date >= ?
+      AND user_id IN ($placeholders)
+    GROUP BY user_id, type";
+$balanceStmt = $pdo->prepare($balanceSql);
+$balanceStmt->execute(array_merge([$balanceYearEnd, $balanceYearStart], $limitedTypes, [$balanceYearEnd, $balanceYearStart], $visibleUserIds));
+$balanceCounts = [];
+foreach ($balanceStmt->fetchAll() as $r) {
+    $balanceCounts[(int) $r['user_id']][$r['type']] = (int) $r['days'];
+}
+$balanceRows = [];
+foreach ($reportUsers as $ru) {
+    $c = $balanceCounts[(int) $ru['id']] ?? [];
+    $row = ['name' => $ru['name'], 'department_name' => $ru['department_name'], 'types' => []];
+    foreach ($limitedTypes as $t) {
+        $used = $c[$t] ?? 0;
+        $limit = $leaveTypeLimits[$t]['annual_limit'];
+        $row['types'][$t] = ['used' => $used, 'limit' => $limit, 'over' => $used > $limit];
+    }
+    $balanceRows[] = $row;
+}
+$balancePrevYear = $balanceYear - 1;
+$balanceNextYear = $balanceYear + 1;
 ?>
 
 <div class="sage-wrap" style="margin-bottom:20px;">
@@ -161,6 +203,48 @@ $exportUrl = '?month=' . urlencode($monthParam) . '&export=csv';
       </tr>
     </tfoot>
     <?php endif; ?>
+  </table>
+</div>
+
+<div class="sage-wrap" style="margin-bottom:20px;">
+  <div class="chip-row" style="justify-content:space-between;align-items:center;flex-wrap:wrap;">
+    <div class="pill-toggle">
+      <a href="?month=<?= h($monthParam) ?>&balance_year=<?= $balancePrevYear ?>">&laquo; <?= $balancePrevYear ?></a>
+      <span style="padding:5px 12px;font-size:13px;font-weight:bold;color:var(--ink);"><?= $balanceYear ?> Leave Balance</span>
+      <a href="?month=<?= h($monthParam) ?>&balance_year=<?= $balanceNextYear ?>"><?= $balanceNextYear ?> &raquo;</a>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0;">CL / SL / PL / WFH Balance — <?= $balanceYear ?></h3>
+  <p style="color:var(--charcoal);font-size:13px;margin-top:-6px;">
+    Days used this calendar year against each person's annual limit (includes pending requests). Rows highlighted where a limit has been exceeded. Limits are set on the Leave / WFH page.
+  </p>
+  <table>
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>Department</th>
+        <?php foreach ($limitedTypes as $t): ?>
+          <th><?= h(strtoupper($t)) ?> (<?= (int) $leaveTypeLimits[$t]['annual_limit'] ?>/yr)</th>
+        <?php endforeach; ?>
+      </tr>
+    </thead>
+    <tbody>
+      <?php if (!$balanceRows): ?>
+        <tr><td colspan="<?= 2 + count($limitedTypes) ?>" style="text-align:center;color:var(--charcoal);">No team members to show.</td></tr>
+      <?php endif; ?>
+      <?php foreach ($balanceRows as $r): ?>
+        <tr>
+          <td><?= h($r['name']) ?></td>
+          <td><?= h($r['department_name'] ?: '—') ?></td>
+          <?php foreach ($limitedTypes as $t): $b = $r['types'][$t]; ?>
+            <td<?= $b['over'] ? ' style="background:#F8D7DA;color:#7A1F27;font-weight:bold;"' : '' ?>><?= $b['used'] ?: '—' ?></td>
+          <?php endforeach; ?>
+        </tr>
+      <?php endforeach; ?>
+    </tbody>
   </table>
 </div>
 
