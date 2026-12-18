@@ -152,9 +152,10 @@ function board_filter_url($overrides) {
               </div>
               <a href="/task_view.php?id=<?= (int)$t['id'] ?>" class="board-card-title"><?= h($t['title']) ?></a>
               <div class="board-card-assign">
-                <?= icon('users', 13) ?> <?= h($t['assignee_name'] ?: 'Unassigned') ?>
+                <span>To: <?= h($t['assignee_name'] ?: 'Unassigned') ?></span>
                 <?php if ($t['creator_name']): ?>
-                  <span class="board-card-assign-by">&middot; assigned by <?= h($t['creator_name']) ?></span>
+                  <span class="board-card-assign-sep">|</span>
+                  <span>From: <?= h($t['creator_name']) ?></span>
                 <?php endif; ?>
               </div>
               <div class="board-card-foot">
