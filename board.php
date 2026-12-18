@@ -46,20 +46,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['move_task'])) {
     exit;
 }
 
-// Scope: founder/HR see everything, Team Leads see their department, everyone
-// else sees only their own tasks - same scoping used across the app.
+// The Board is a shared, company-wide view - everyone sees every task
+// regardless of role or department, so anyone can see the whole team's
+// work status at a glance. The "Mine" toggle below is just a personal
+// filter on top of that, not a visibility restriction.
 $params = [];
-$scopeSql = '';
-if (is_founder_or_hr($u)) {
-    // no restriction
-} elseif (is_lead($u)) {
-    $scopeSql = ' AND (assignee.department_id = ? OR t.assignee_id = ?)';
-    $params[] = $u['department_id'];
-    $params[] = $u['id'];
-} else {
-    $scopeSql = ' AND t.assignee_id = ?';
-    $params[] = $u['id'];
-}
 
 $projects = $pdo->query('SELECT id, name FROM projects ORDER BY name')->fetchAll();
 
@@ -73,7 +64,7 @@ $sql = "SELECT t.id, t.title, t.status, t.priority, t.due_date, t.project_id,
   JOIN projects p ON p.id = t.project_id
   LEFT JOIN users a ON a.id = t.assignee_id
   LEFT JOIN users assignee ON assignee.id = t.assignee_id
-  WHERE t.status NOT IN ('cancelled')" . $scopeSql;
+  WHERE t.status NOT IN ('cancelled')";
 
 if ($projectFilter) { $sql .= ' AND t.project_id = ?'; $params[] = $projectFilter; }
 if ($mineOnly) { $sql .= ' AND t.assignee_id = ?'; $params[] = $u['id']; }
