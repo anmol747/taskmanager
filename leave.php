@@ -209,20 +209,30 @@ if ($isAdmin) {
 $myBalances = [];
 foreach ($leaveTypeLimits as $type => $info) {
     $used = leave_days_used_in_year($pdo, $u['id'], $type, $currentYear);
-    $myBalances[$type] = ['used' => $used, 'limit' => $info['annual_limit'], 'full_name' => $info['full_name']];
+    // Only CL carries forward unused days into the next year - SL, PL and
+    // WFH don't, so their limit is just the plain annual number.
+    $carry = $type === 'cl' ? leave_cl_carry_forward($pdo, $u['id'], $currentYear) : 0;
+    $myBalances[$type] = [
+        'used' => $used,
+        'limit' => $info['annual_limit'],
+        'carry' => $carry,
+        'effective_limit' => $info['annual_limit'] + $carry,
+        'full_name' => $info['full_name'],
+    ];
 }
 ?>
 <div class="card">
   <h3 style="margin-top:0;">Your Leave Balance — <?= h((string) $currentYear) ?></h3>
-  <p style="color:#777;font-size:13px;margin-top:-6px;">Includes pending requests, so this already reflects anything awaiting a decision.</p>
+  <p style="color:#777;font-size:13px;margin-top:-6px;">Includes pending requests, so this already reflects anything awaiting a decision. CL carries forward one year if unused; SL, PL and WFH don't.</p>
   <table>
-    <tr><th>Type</th><th>Used</th><th>Limit / year</th><th>Remaining</th></tr>
-    <?php foreach ($myBalances as $type => $b): $overLimit = $b['used'] >= $b['limit']; ?>
+    <tr><th>Type</th><th>Used</th><th>Limit / year</th><th>Carried from <?= h((string) ($currentYear - 1)) ?></th><th>Remaining</th></tr>
+    <?php foreach ($myBalances as $type => $b): $overLimit = $b['used'] >= $b['effective_limit']; ?>
       <tr<?= $overLimit ? ' style="background:#F8D7DA;"' : '' ?>>
         <td><?= h(strtoupper($type)) ?> (<?= h($b['full_name']) ?>)</td>
         <td><?= (int) $b['used'] ?></td>
         <td><?= (int) $b['limit'] ?></td>
-        <td><?= max(0, $b['limit'] - $b['used']) ?><?= $overLimit ? ' <strong style="color:#7A1F27;">— limit reached</strong>' : '' ?></td>
+        <td><?= $type === 'cl' ? (int) $b['carry'] : '—' ?></td>
+        <td><?= max(0, $b['effective_limit'] - $b['used']) ?><?= $overLimit ? ' <strong style="color:#7A1F27;">— limit reached</strong>' : '' ?></td>
       </tr>
     <?php endforeach; ?>
   </table>
@@ -341,7 +351,10 @@ foreach ($leaveTypeLimits as $type => $info) {
         $overLimit = false;
         if ($limitInfo) {
             $reqYear = (int) date('Y', strtotime($r['start_date']));
-            $overLimit = leave_days_used_in_year($pdo, (int) $r['user_id'], $r['type'], $reqYear) > $limitInfo['annual_limit'];
+            // CL's effective limit includes any carry-forward from last year;
+            // the other limited types never carry forward.
+            $effLimit = $limitInfo['annual_limit'] + ($r['type'] === 'cl' ? leave_cl_carry_forward($pdo, (int) $r['user_id'], $reqYear) : 0);
+            $overLimit = leave_days_used_in_year($pdo, (int) $r['user_id'], $r['type'], $reqYear) > $effLimit;
         }
     ?>
       <tr>

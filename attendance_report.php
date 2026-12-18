@@ -133,7 +133,10 @@ foreach ($reportUsers as $ru) {
     foreach ($limitedTypes as $t) {
         $used = $c[$t] ?? 0;
         $limit = $leaveTypeLimits[$t]['annual_limit'];
-        $row['types'][$t] = ['used' => $used, 'limit' => $limit, 'over' => $used > $limit];
+        // CL carries forward one year of unused days; SL, PL and WFH don't.
+        $carry = $t === 'cl' ? leave_cl_carry_forward($pdo, (int) $ru['id'], $balanceYear) : 0;
+        $effLimit = $limit + $carry;
+        $row['types'][$t] = ['used' => $used, 'limit' => $limit, 'carry' => $carry, 'effective_limit' => $effLimit, 'over' => $used > $effLimit];
     }
     $balanceRows[] = $row;
 }
@@ -240,7 +243,7 @@ $balanceNextYear = $balanceYear + 1;
           <td><?= h($r['name']) ?></td>
           <td><?= h($r['department_name'] ?: '—') ?></td>
           <?php foreach ($limitedTypes as $t): $b = $r['types'][$t]; ?>
-            <td<?= $b['over'] ? ' style="background:#F8D7DA;color:#7A1F27;font-weight:bold;"' : '' ?>><?= $b['used'] ?: '—' ?></td>
+            <td<?= $b['over'] ? ' style="background:#F8D7DA;color:#7A1F27;font-weight:bold;"' : '' ?>><?= $b['used'] ?: '—' ?><?= $b['carry'] > 0 ? ' <small style="color:#777;">(of ' . (int) $b['effective_limit'] . ', +' . (int) $b['carry'] . ' carried)</small>' : '' ?></td>
           <?php endforeach; ?>
         </tr>
       <?php endforeach; ?>

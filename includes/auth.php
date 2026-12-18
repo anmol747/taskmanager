@@ -831,6 +831,22 @@ function get_leave_type_limits() {
     return $out;
 }
 
+// CL only: any CL a person didn't use in $year-1 carries forward and tops
+// up their CL limit for $year - it's a one-year carry (it lapses after
+// that, it doesn't keep stacking across multiple years). SL, PL and WFH
+// never carry forward - unused days in those just expire at year end.
+// Uses the CL limit as it stands today for the prior year's entitlement,
+// since there's no historical record of what the limit was back then.
+function leave_cl_carry_forward($pdo, $userId, $year) {
+    $limits = get_leave_type_limits();
+    if (!isset($limits['cl'])) {
+        return 0;
+    }
+    $prevYearLimit = (int) $limits['cl']['annual_limit'];
+    $usedPrevYear = leave_days_used_in_year($pdo, $userId, 'cl', $year - 1);
+    return max(0, $prevYearLimit - $usedPrevYear);
+}
+
 // Approved + pending days of $type a user has taken within the given
 // calendar year, clipped to the year's bounds - used to show "used X of Y"
 // against a leave type's annual limit. Pending is included (not just
