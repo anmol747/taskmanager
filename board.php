@@ -59,11 +59,12 @@ $mineOnly = isset($_GET['mine']) && $_GET['mine'] === '1';
 
 $sql = "SELECT t.id, t.title, t.status, t.priority, t.due_date, t.project_id,
     p.name AS project_name,
-    a.id AS assignee_id, a.name AS assignee_name
+    a.id AS assignee_id, a.name AS assignee_name,
+    c.name AS creator_name
   FROM tasks t
   JOIN projects p ON p.id = t.project_id
   LEFT JOIN users a ON a.id = t.assignee_id
-  LEFT JOIN users assignee ON assignee.id = t.assignee_id
+  LEFT JOIN users c ON c.id = t.created_by
   WHERE t.status NOT IN ('cancelled')";
 
 if ($projectFilter) { $sql .= ' AND t.project_id = ?'; $params[] = $projectFilter; }
@@ -150,6 +151,12 @@ function board_filter_url($overrides) {
                 <span class="priority-flag" style="color:<?= h($prColor) ?>;"><?= h(ucfirst($t['priority'])) ?></span>
               </div>
               <a href="/task_view.php?id=<?= (int)$t['id'] ?>" class="board-card-title"><?= h($t['title']) ?></a>
+              <div class="board-card-assign">
+                <?= icon('users', 13) ?> <?= h($t['assignee_name'] ?: 'Unassigned') ?>
+                <?php if ($t['creator_name']): ?>
+                  <span class="board-card-assign-by">&middot; by <?= h($t['creator_name']) ?></span>
+                <?php endif; ?>
+              </div>
               <div class="board-card-foot">
                 <span class="due-pill"><?= $t['due_date'] ? icon('clock', 14) . ' ' . h(date('d M', strtotime($t['due_date']))) : 'No due date' ?></span>
                 <span class="board-avatar" title="<?= h($t['assignee_name'] ?: 'Unassigned') ?>"><?= h(board_initials($t['assignee_name'])) ?></span>
