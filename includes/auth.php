@@ -123,28 +123,42 @@ function send_notification_email($userId, $message, $ccManager = false) {
 // of one sentence. $task needs: actor_name, project_name, title,
 // department_name, priority, deadline (string or null), description (HTML
 // or null). $ccManager behaves exactly as in notify_user().
+//
+// Self-assignment (actor === recipient) still gets the confirmation email -
+// a person assigning a task to themselves wants that in their inbox too -
+// but skips the in-app notification badge and push, since there's nothing
+// to alert them to that they don't already know, and skips the manager CC
+// (nothing to escalate when they assigned it to themselves).
 function notify_task_assignment($userId, $taskId, $actorId, $task, $tab = 'my_tasks', $ccManager = false) {
     global $pdo;
-    if (!$userId || (int)$userId === (int)$actorId) {
+    if (!$userId) {
         return;
     }
-    ensure_notifications_table();
-    $message = ($task['actor_name'] ?? 'Someone') . ' assigned you "' . ($task['title'] ?? '') . '".';
-    $stmt = $pdo->prepare('INSERT INTO notifications (user_id, task_id, actor_id, tab, message) VALUES (?,?,?,?,?)');
-    $stmt->execute([$userId, $taskId, $actorId, $tab, $message]);
+    $isSelfAssign = (int)$userId === (int)$actorId;
+
+    if (!$isSelfAssign) {
+        ensure_notifications_table();
+        $message = ($task['actor_name'] ?? 'Someone') . ' assigned you "' . ($task['title'] ?? '') . '".';
+        $stmt = $pdo->prepare('INSERT INTO notifications (user_id, task_id, actor_id, tab, message) VALUES (?,?,?,?,?)');
+        $stmt->execute([$userId, $taskId, $actorId, $tab, $message]);
+    }
 
     if (defined('MAIL_HOST')) {
         $recStmt = $pdo->prepare('SELECT name, email FROM users WHERE id = ? AND active = 1');
         $recStmt->execute([$userId]);
         $recipient = $recStmt->fetch();
         if ($recipient && $recipient['email']) {
-            $cc = $ccManager ? team_lead_cc_for($userId) : [];
+            $cc = (!$isSelfAssign && $ccManager) ? team_lead_cc_for($userId) : [];
             $task['assignee_name'] = $recipient['name'];
+            $subject = $isSelfAssign ? 'Task Manager: Task created and assigned to you' : 'Task Manager: New task assigned to you';
             $body = render_task_assignment_email($task, 'https://taskmanager.oddtusk.com/dashboard.php');
-            send_app_email($recipient['email'], $recipient['name'], 'Task Manager: New task assigned to you', $body, $cc);
+            send_app_email($recipient['email'], $recipient['name'], $subject, $body, $cc);
         }
     }
-    send_push_notification($userId, $message);
+
+    if (!$isSelfAssign) {
+        send_push_notification($userId, $message);
+    }
 }
 
 // Returns the users (id, name, email) who should hear about a leave/WFH
